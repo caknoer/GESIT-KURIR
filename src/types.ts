@@ -6,6 +6,7 @@ export interface DeliveryPackage {
   phone: string;
   address: string;
   notes: string;
+  photoDataUrl?: string;
   status: PackageStatus;
   createdAt: string;
   updatedAt: string;
