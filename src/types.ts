@@ -7,6 +7,8 @@ export interface DeliveryPackage {
   address: string;
   notes: string;
   photoDataUrl?: string;
+  latitude?: number;
+  longitude?: number;
   status: PackageStatus;
   createdAt: string;
   updatedAt: string;
