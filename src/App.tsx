@@ -43,6 +43,9 @@ function App() {
   const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [latitude, setLatitude] = useState<number | undefined>();
+  const [longitude, setLongitude] = useState<number | undefined>();
+  const [locationBusy, setLocationBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -81,20 +84,80 @@ function App() {
     }
   }
 
+  function getCurrentLocation(): Promise<{ latitude: number; longitude: number }> {
+    return new Promise((resolve, reject) => {
+      if (!('geolocation' in navigator)) {
+        reject(new Error('GPS tidak tersedia di browser ini.'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        position => resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        }),
+        error => {
+          const message = error.code === error.PERMISSION_DENIED
+            ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk Chrome.'
+            : error.code === error.POSITION_UNAVAILABLE
+              ? 'Lokasi belum bisa dideteksi. Pastikan GPS aktif.'
+              : 'GPS terlalu lama merespons. Coba lagi di area terbuka.';
+          reject(new Error(message));
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+    });
+  }
+
+  async function captureLocation() {
+    setLocationBusy(true);
+    try {
+      const point = await getCurrentLocation();
+      setLatitude(point.latitude);
+      setLongitude(point.longitude);
+      setNotice('Titik lokasi berhasil direkam.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Gagal mengambil lokasi.');
+    } finally {
+      setLocationBusy(false);
+      window.setTimeout(() => setNotice(''), 4000);
+    }
+  }
+
+  async function savePackageLocation(item: DeliveryPackage) {
+    setLocationBusy(true);
+    try {
+      const point = await getCurrentLocation();
+      await db.packages.update(item.id, { ...point, updatedAt: new Date().toISOString() });
+      await refresh();
+      setNotice('Titik lokasi ' + item.recipient + ' berhasil disimpan.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Gagal menyimpan lokasi.');
+    } finally {
+      setLocationBusy(false);
+      window.setTimeout(() => setNotice(''), 4000);
+    }
+  }
+
+  function openMaps(item: DeliveryPackage) {
+    if (typeof item.latitude !== 'number' || typeof item.longitude !== 'number') return;
+    const destination = item.latitude + ',' + item.longitude;
+    window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination), '_blank', 'noopener,noreferrer');
+  }
+
   async function addPackage(e: FormEvent) {
     e.preventDefault();
     if (!recipient.trim() || !address.trim()) return;
     const now = new Date().toISOString();
     const item: DeliveryPackage = {
       id: newId(), recipient: recipient.trim(), phone: phone.trim(), address: address.trim(),
-      notes: notes.trim(), photoDataUrl: photo || undefined, status: 'pending',
+      notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending',
       createdAt: now, updatedAt: now, deliveredAt: null
     };
     await db.transaction('rw', db.packages, db.deliveryHistory, async () => {
       await db.packages.add(item);
       await db.deliveryHistory.add({ id: newId(), packageId: item.id, status: 'pending', changedAt: now });
     });
-    setRecipient(''); setPhone(''); setAddress(''); setNotes(''); setPhoto(''); setShowForm(false);
+    setRecipient(''); setPhone(''); setAddress(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined); setShowForm(false);
     await refresh();
     setNotice('Paket berhasil ditambahkan.');
     window.setTimeout(() => setNotice(''), 2500);
@@ -226,6 +289,18 @@ function App() {
               <div className="flex gap-2 mt-3 text-sm text-slate-600 min-w-0"><MapPin size={17} className="shrink-0 text-slate-400 mt-0.5"/><span className="whitespace-pre-wrap break-words min-w-0">{item.address}</span></div>
               {item.photoDataUrl && <div className="mt-3"><img src={item.photoDataUrl} alt={`Foto rumah penerima ${item.recipient}`} loading="lazy" className="house-photo" /></div>}
               {item.notes && <p className="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg p-2 break-words">{item.notes}</p>}
+              {typeof item.latitude === 'number' && typeof item.longitude === 'number' ? (
+                <div className="mt-3 rounded-xl bg-blue-50 border border-blue-100 p-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-blue-800"><MapPin size={15}/> Titik lokasi tersimpan</div>
+                  <div className="text-[11px] text-blue-700 mt-1 break-all">{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</div>
+                  <div className="flex gap-2 mt-2">
+                    <button onClick={() => openMaps(item)} className="flex-1 min-h-10 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"><MapPin size={14}/> Navigasi Google Maps</button>
+                    <button onClick={() => void savePackageLocation(item)} disabled={locationBusy} className="btn-muted min-h-10 text-xs">Perbarui titik</button>
+                  </div>
+                </div>
+              ) : (
+                <button onClick={() => void savePackageLocation(item)} disabled={locationBusy} className="mt-3 w-full min-h-10 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><MapPin size={15}/> {locationBusy ? 'Mencari GPS...' : 'Simpan titik lokasi rumah'}</button>
+              )}
               <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-slate-100">
                 {item.status !== 'success' && <button onClick={() => void updateStatus(item, 'success')} className="flex-1 min-w-[100px] min-h-10 bg-emerald-50 text-emerald-700 rounded-lg py-2 text-xs font-bold flex items-center justify-center gap-1.5"><Check size={15}/> Berhasil</button>}
                 {item.status !== 'failed' && <button onClick={() => void updateStatus(item, 'failed')} className="flex-1 min-w-[100px] min-h-10 bg-rose-50 text-rose-700 rounded-lg py-2 text-xs font-bold flex items-center justify-center gap-1.5"><AlertCircle size={15}/> Gagal</button>}
@@ -257,6 +332,19 @@ function App() {
             <label className="block text-sm font-semibold">Nama penerima <span className="text-rose-500">*</span><input autoFocus required value={recipient} onChange={e => setRecipient(e.target.value)} className="field mt-1.5" placeholder="Nama penerima"/></label>
             <label className="block text-sm font-semibold">Nomor HP<input value={phone} onChange={e => setPhone(e.target.value)} className="field mt-1.5" inputMode="tel" placeholder="08xxxxxxxxxx"/></label>
             <label className="block text-sm font-semibold">Alamat <span className="text-rose-500">*</span><textarea required rows={3} value={address} onChange={e => setAddress(e.target.value)} className="field mt-1.5 resize-y" placeholder="Dusun, desa, patokan rumah..."/></label>
+            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><MapPin size={17} className="text-blue-600"/> Titik lokasi rumah <span className="text-xs font-normal text-slate-400">(opsional)</span></div>
+              <p className="text-xs text-slate-500 mt-1">Rekam GPS saat berada di depan rumah penerima. Pastikan izin lokasi Chrome aktif.</p>
+              {typeof latitude === 'number' && typeof longitude === 'number' ? (
+                <div className="mt-2">
+                  <div className="text-xs font-semibold text-emerald-700">Titik berhasil direkam</div>
+                  <div className="text-[11px] text-slate-600 mt-1 break-all">{latitude.toFixed(6)}, {longitude.toFixed(6)}</div>
+                  <button type="button" onClick={() => { setLatitude(undefined); setLongitude(undefined); }} className="text-xs text-rose-600 font-semibold mt-2">Hapus titik</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => void captureLocation()} disabled={locationBusy} className="mt-3 w-full min-h-11 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-2"><MapPin size={16}/> {locationBusy ? 'Mencari lokasi GPS...' : 'Ambil titik lokasi saya'}</button>
+              )}
+            </div>
             <label className="block text-sm font-semibold">Catatan<textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} className="field mt-1.5 resize-y" placeholder="Patokan tambahan / instruksi..."/></label>
             <div>
               <div className="text-sm font-semibold mb-1.5">Foto rumah <span className="text-xs font-normal text-slate-400">(opsional)</span></div>
