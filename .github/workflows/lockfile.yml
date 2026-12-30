@@ -1,8 +1,6 @@
 name: Generate dependency lockfile
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +31,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "Lockfile sudah mutakhir."
           else
-            git commit -m "build: add reproducible npm lockfile"
+            git commit -m "build: update npm lockfile"
             git push
           fi
