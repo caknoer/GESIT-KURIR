@@ -17,11 +17,15 @@ describe('GESIT local authentication', () => {
     expect(await verifyLocalAuth(account, 'password-salah')).toBe(false);
   });
 
+  it('matches the RFC 6238 SHA-1 test vector', async () => {
+    expect(await createTotpCode('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000)).toBe('287082');
+  });
+
   it('generates and verifies time-based one-time passwords', async () => {
     const secret = generateTotpSecret();
     const now = 1_700_000_000_000;
     const code = await createTotpCode(secret, now);
-    expect(code).toMatch(/^\\d{6}$/);
+    expect(code).toMatch(/^\d{6}$/);
     expect(await verifyTotpCode(secret, code, now)).toBe(true);
     expect(await verifyTotpCode(secret, '000000', now)).toBe(false);
   });
