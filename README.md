@@ -17,7 +17,7 @@ GESIT dikembangkan dengan pendekatan **mobile-first**. Aplikasi ini dirancang un
 |---|---|
 | Produk | GESIT PWA |
 | Versi produk | **v1.0** |
-| Fase | **Phase 1** |
+| Fase | **Phase 1** (persiapan Phase 2) |
 | Platform saat ini | Progressive Web App |
 | Status data | Penyimpanan lokal di perangkat |
 | Repositori | [caknoer/GESIT-KURIR](https://github.com/caknoer/GESIT-KURIR) |
@@ -26,7 +26,8 @@ GESIT dikembangkan dengan pendekatan **mobile-first**. Aplikasi ini dirancang un
 ### Aturan versi
 
 - Selama pengembangan Phase 1, versi produk tetap **v1.0**.
-- Ketika pengembangan memasuki Phase 2, versi produk berubah menjadi **v2.0**.
+- Phase 0 sampai Phase 3 tetap menggunakan versi produk **v1.0**.
+- Versi produk berubah menjadi **v2.0** saat Native Android resmi dirilis pada Phase 4.
 - Perbaikan bug, penyempurnaan UI, dan penambahan fitur di dalam fase yang sama tidak otomatis menaikkan versi utama.
 - Versi database dan format backup dikelola terpisah dari versi produk.
 
@@ -81,7 +82,18 @@ Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
 - Mengatur sumber berita.
 - Mengelola backup dan pemulihan data.
 
-### 6. Backup dan pemulihan
+### 6. Akun lokal dan keamanan
+
+- Pembuatan akun lokal menggunakan username dan password.
+- Password diproses dengan PBKDF2 dan salt acak, bukan disimpan sebagai teks biasa.
+- Authenticator TOTP 6 digit dapat diaktifkan saat pembuatan akun.
+- Secret TOTP dienkripsi menggunakan kunci turunan password.
+- Aplikasi dapat dikunci kembali dari tombol kunci di header.
+- Biometrik/WebAuthn dan enkripsi menyeluruh database penerima belum diimplementasikan.
+
+**Batas keamanan saat ini:** kunci akun melindungi akses melalui antarmuka aplikasi, tetapi data paket yang sudah tersimpan di IndexedDB belum dienkripsi saat tersimpan. Jangan menganggap akun lokal ini setara dengan akun server atau perlindungan data perangkat penuh.
+
+### 7. Backup dan pemulihan
 
 - Mengekspor data aplikasi ke file JSON.
 - Memeriksa isi backup sebelum pemulihan.
@@ -166,10 +178,11 @@ Konfigurasi Vite dan PWA menggunakan base path:
 
 ### Penyimpanan lokal
 
-Data aplikasi disimpan di IndexedDB pada browser/perangkat yang digunakan. Saat ini GESIT **belum menyediakan login akun dan sinkronisasi cloud**.
+Data aplikasi disimpan di IndexedDB pada browser/perangkat yang digunakan. GESIT menggunakan akun lokal pada perangkat. GESIT **tidak menggunakan server akun, cloud, atau sinkronisasi otomatis**.
 
 Artinya:
 
+- Username dan password hanya berlaku pada perangkat ini.
 - Data tidak otomatis muncul di perangkat lain.
 - Menghapus data situs atau penyimpanan browser dapat menghapus data aplikasi.
 - Kerusakan atau kehilangan perangkat dapat menyebabkan data hilang jika tidak ada backup.
@@ -225,23 +238,27 @@ Prioritas pengembangan:
 - Pengujian pada perangkat Android dan perbaikan bug.
 - Menjaga kompatibilitas data dari versi sebelumnya.
 
-### Phase 2 — GESIT v2.0
+### Phase 2 — GESIT v1.0: Local Account & Data Security
 
-Fokus: pengembangan GESIT menuju **Super App Kurir**.
+Fokus: keamanan lokal tanpa biaya server dan tanpa ketergantungan cloud.
 
-Arah pengembangan yang direncanakan:
+- Akun lokal dengan username dan password.
+- Authenticator TOTP.
+- Penguncian aplikasi dan evaluasi biometrik/WebAuthn.
+- Enkripsi data lokal dan penguatan pemulihan akun.
+- Backup lokal yang aman dan kompatibel.
 
-- Sistem akun pengguna.
-- Backup terjadwal dan pengelolaan cloud.
-- Sinkronisasi data lintas perangkat.
-- Pengembangan fitur operasional kurir yang lebih terpadu.
-- Evaluasi arsitektur dan kebutuhan aplikasi Android Native.
+### Phase 3 — GESIT v1.0: Smart Productivity
 
-Fitur Phase 2 merupakan rencana, bukan klaim bahwa fitur tersebut sudah tersedia.
+Fokus: produktivitas kerja kurir, pengelompokan wilayah, navigasi, dan statistik yang benar-benar berguna.
+
+### Phase 4 — Native Android (opsional)
+
+Jika keterbatasan PWA benar-benar menghambat pekerjaan, GESIT dapat dikembangkan sebagai aplikasi Android Native. **Versi v2.0 hanya diterbitkan saat Native Android resmi dirilis.**
 
 ### PWA dan Android Native
 
-PWA tetap menjadi platform yang dipertahankan. Android Native dapat dikembangkan sebagai platform terpisah menggunakan **Kotlin dan Jetpack Compose** apabila kebutuhan teknis dan operasionalnya sudah jelas.
+PWA tetap menjadi platform utama selama masih memadai. Android Native dapat dikembangkan sebagai platform terpisah menggunakan **Kotlin dan Jetpack Compose** apabila kebutuhan teknis dan operasionalnya sudah jelas.
 
 Keduanya harus tetap mempertimbangkan kompatibilitas data dan mekanisme pertukaran backup.
 
