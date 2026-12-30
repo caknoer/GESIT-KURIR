@@ -271,3 +271,21 @@ input, textarea { font-size: 16px; }
 .dark .map-road { background:#526273; border-color:#64748b; }
 .dark .map-water { background:#28516a; }
 .dark .map-park { background:#345b48; }
+
+
+/* GESIT v1.0: touch-friendly action buttons */
+.action-button {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-height:42px; padding:9px 11px; border-radius:13px;
+  font-size:11px; line-height:1.2; font-weight:800;
+  border:1px solid transparent; transition:transform .16s ease, filter .16s ease, box-shadow .16s ease;
+}
+.action-button:active { transform:scale(.97); filter:brightness(.97); }
+.action-blue { color:#1d4ed8; background:linear-gradient(135deg,#eff6ff,#dbeafe); border-color:#bfdbfe; }
+.action-green { color:#047857; background:linear-gradient(135deg,#ecfdf5,#d1fae5); border-color:#a7f3d0; }
+.action-red { color:#be123c; background:linear-gradient(135deg,#fff1f2,#ffe4e6); border-color:#fecdd3; }
+.action-amber { color:#a16207; background:linear-gradient(135deg,#fffbeb,#fef3c7); border-color:#fde68a; }
+.dark .action-blue { color:#bfdbfe; background:linear-gradient(135deg,#172c4b,#1e3a5f); border-color:#31547d; }
+.dark .action-green { color:#a7f3d0; background:linear-gradient(135deg,#12352f,#164e3e); border-color:#236b55; }
+.dark .action-red { color:#fda4af; background:linear-gradient(135deg,#3b1d2a,#4c1d2f); border-color:#713047; }
+.dark .action-amber { color:#fde68a; background:linear-gradient(135deg,#3b2d16,#4b3513); border-color:#75531e; }
