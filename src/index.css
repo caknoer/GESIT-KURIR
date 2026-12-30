@@ -664,3 +664,10 @@ button:focus-visible, a:focus-visible {
 .home-incomplete-village-missing { display:flex; align-items:center; gap:4px; color:#dc2626 !important; font-weight:850; }
 .home-incomplete-village-missing svg { flex:0 0 auto; color:#dc2626; stroke-width:2.8; }
 .dark .home-incomplete-village-missing,.dark .home-incomplete-village-missing svg { color:#f87171 !important; }
+
+
+/* Recipient list: village missing and warning icon must be red */
+.recipient-village-missing { color:#dc2626 !important; font-weight:800; }
+.recipient-warning-icon { color:#dc2626 !important; stroke:#dc2626 !important; }
+.dark .recipient-village-missing { color:#f87171 !important; }
+.dark .recipient-warning-icon { color:#f87171 !important; stroke:#f87171 !important; }
