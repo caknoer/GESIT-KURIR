@@ -499,6 +499,11 @@ function App() {
           </form>
         </div>
       </div>}
+      {scanOpen && <div className="fixed inset-0 z-[60] bg-slate-950/90 flex flex-col items-center justify-center p-4">
+        <div className="w-full max-w-md flex items-center justify-between text-white mb-4"><div className="font-bold">Scan barcode / QR</div><button onClick={() => setScanOpen(false)} aria-label="Tutup pemindai" className="p-2 rounded-full bg-white/10"><X/></button></div>
+        <div className="w-full max-w-md aspect-[4/5] rounded-2xl overflow-hidden bg-black relative"><video ref={videoRef} muted playsInline className="w-full h-full object-cover"/><div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-28 border-2 border-emerald-400 rounded-xl shadow-[0_0_0_999px_rgba(0,0,0,.25)]"/></div>
+        <p className="text-sm text-white text-center mt-4">{scanStatus}</p>
+      </div>}
     </div>
   );
 }
