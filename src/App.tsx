@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers } from 'lucide-react';
-import { db, exportDatabase, importDatabase } from './db';
+import { db, exportDatabase, importDatabase, inspectBackup, type RestoreMode } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
 
 declare global {
@@ -65,6 +65,7 @@ function App() {
   const [locationBusy, setLocationBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
   const fileRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const ocrRef = useRef<HTMLInputElement>(null);
@@ -324,24 +325,28 @@ function App() {
     finally { setBusy(false); window.setTimeout(() => setNotice(''), 3000); }
   }
 
-  async function restoreBackup(file?: File) {
+async function restoreBackup(file?: File) {
     if (!file) return;
     setBusy(true);
     try {
+      if (file.size > 100 * 1024 * 1024) throw new Error('File backup maksimal 100 MB.');
       const parsed: unknown = JSON.parse(await file.text());
-      const total = await importDatabase(parsed);
+      const summary = inspectBackup(parsed);
+      const action = restoreMode === 'replace' ? 'MENGGANTI seluruh data lokal' : 'MENGGABUNGKAN data dengan data lokal';
+      if (!window.confirm(`Backup valid.\\n\\nPaket: ${summary.packages}\\nRiwayat: ${summary.deliveryHistory}\\nPengaturan: ${summary.settings}\\n\\nMode: ${action}.\\n\\nLanjutkan?`)) return;
+      const imported = await importDatabase(parsed, restoreMode);
       await refresh();
-      setNotice(`Impor selesai. ${total} data paket diproses, termasuk foto jika tersedia.`);
+      setNotice(`Pemulihan selesai: ${imported.packages} paket, ${imported.deliveryHistory} riwayat, dan ${imported.settings} pengaturan.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Gagal membaca file backup.');
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
-      window.setTimeout(() => setNotice(''), 5000);
+      window.setTimeout(() => setNotice(''), 6000);
     }
   }
 
-  const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
   return (
     <div className="app-shell min-h-screen min-w-0 overflow-x-hidden bg-[#f4f6fa]">
@@ -445,8 +450,15 @@ function App() {
 
         <section className="panel mt-5 sm:mt-6 p-3 sm:p-4">
           <div className="flex items-center gap-2 font-bold"><Archive size={18} className="text-blue-600"/> Pindahkan / pulihkan data</div>
-          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT. Foto rumah, koordinat GPS, desa, dan dusun ikut dipulihkan jika tersedia di backup.</p>
-          <button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> Impor backup JSON</button>
+          <p className="text-xs text-slate-500 mt-1">File divalidasi sebelum database diubah. Foto rumah dan koordinat ikut dipulihkan jika tersedia.</p>
+          <label className="block text-xs font-semibold text-slate-600 mt-3">Metode pemulihan
+            <select value={restoreMode} onChange={e => setRestoreMode(e.target.value as RestoreMode)} disabled={busy} className="field mt-1.5">
+              <option value="merge">Gabungkan (Merge) · data lokal lain tetap ada</option>
+              <option value="replace">Ganti seluruh data (Replace)</option>
+            </select>
+          </label>
+          <p className="text-[11px] text-amber-700 mt-2">{restoreMode === 'replace' ? 'Peringatan: seluruh paket, riwayat, dan pengaturan lokal akan diganti setelah konfirmasi.' : 'Data dengan ID sama akan diperbarui; data lokal lain tetap dipertahankan.'}</p>
+          <button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> {busy ? 'Memproses...' : 'Validasi & pulihkan backup'}</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
         </section>
