@@ -14,7 +14,6 @@ export interface LocalAuthRecord {
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
 const toHex = (bytes: Uint8Array) => [...bytes].map(x => x.toString(16).padStart(2, '0')).join('');
-const fromHex = (value: string) => Uint8Array.from(value.match(/.{2}/g) ?? [], x => parseInt(x, 16));
 
 async function derivePasswordKey(password: string, salt: Uint8Array, iterations: number) {
   const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
