@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map as MapIcon, Users, MoreHorizontal, Navigation } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map as MapIcon, Users, MoreHorizontal, Navigation, Pencil, ChevronDown, CalendarDays } from 'lucide-react';
 import { db, exportDatabase, importDatabase, inspectBackup, type RestoreMode } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
 
@@ -45,6 +45,11 @@ function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
+  const [editingPackage, setEditingPackage] = useState<DeliveryPackage | null>(null);
+  const [expandedPackage, setExpandedPackage] = useState<string | null>(null);
+  const [summaryPeriod, setSummaryPeriod] = useState<'day' | 'week' | 'year' | 'all'>('day');
+  const [summaryDate, setSummaryDate] = useState(new Date().toISOString().slice(0,10));
   const [showForm, setShowForm] = useState(false);
   const [recipient, setRecipient] = useState('');
   const [phone, setPhone] = useState('');
@@ -133,7 +138,8 @@ function App() {
   }, [visible, groupBy, dateSort]);
 
   const contactGroups = useMemo(() => {
-    const list = packages.filter(p => p.phone.trim()).slice().sort((a, b) => {
+    const q = search.trim().toLocaleLowerCase('id-ID');
+    const list = packages.filter(p => p.phone.trim() && (!q || [p.recipient,p.phone,p.village || '',p.hamlet || '',p.address,p.trackingNumber || ''].some(v => v.toLocaleLowerCase('id-ID').includes(q)))).slice().sort((a, b) => {
       const areaA = contactGroup === 'village' ? (a.village || 'Desa belum diisi') : (a.village || 'Desa belum diisi') + ' / ' + (a.hamlet || 'Dusun belum diisi');
       const areaB = contactGroup === 'village' ? (b.village || 'Desa belum diisi') : (b.village || 'Desa belum diisi') + ' / ' + (b.hamlet || 'Dusun belum diisi');
       return areaA.localeCompare(areaB, 'id') || a.recipient.localeCompare(b.recipient, 'id');
@@ -144,9 +150,12 @@ function App() {
       groups.set(key, [...(groups.get(key) || []), item]);
     });
     return [...groups.entries()];
-  }, [packages, contactGroup]);
+  }, [packages, contactGroup, search]);
 
-  const locatedPackages = useMemo(() => packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number'), [packages]);
+  const locatedPackages = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase('id-ID');
+    return packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number' && (!q || [p.recipient,p.phone,p.address,p.village || '',p.hamlet || ''].some(v => v.toLocaleLowerCase('id-ID').includes(q))));
+  }, [packages, search]);
   const mapMarkers = useMemo(() => {
     if (!locatedPackages.length) return [];
     const lats = locatedPackages.map(p => p.latitude as number);
@@ -331,22 +340,33 @@ function App() {
     window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination), '_blank', 'noopener,noreferrer');
   }
 
+  function startEdit(item: DeliveryPackage) {
+    setEditingPackage(item); setRecipient(item.recipient); setPhone(item.phone); setTrackingNumber(item.trackingNumber || '');
+    setAddress(item.address); setVillage(item.village || ''); setHamlet(item.hamlet || ''); setNotes(item.notes || '');
+    setPhoto(item.photoDataUrl || ''); setLatitude(item.latitude); setLongitude(item.longitude); setOcrText(''); setShowForm(true);
+  }
+
+  function resetPackageForm() {
+    setEditingPackage(null); setRecipient(''); setPhone(''); setTrackingNumber(''); setOcrText(''); setAddress(''); setVillage(''); setHamlet(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined);
+  }
+
   async function addPackage(e: FormEvent) {
     e.preventDefault();
     if (!recipient.trim() || !address.trim()) return;
     const now = new Date().toISOString();
-    const item: DeliveryPackage = {
-      id: newId(), recipient: recipient.trim(), phone: phone.trim(), trackingNumber: trackingNumber.trim(), address: address.trim(),
-      village: village.trim(), hamlet: hamlet.trim(), notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending',
-      createdAt: now, updatedAt: now, deliveredAt: null
-    };
-    await db.transaction('rw', db.packages, db.deliveryHistory, async () => {
-      await db.packages.add(item);
-      await db.deliveryHistory.add({ id: newId(), packageId: item.id, status: 'pending', changedAt: now });
-    });
-    setRecipient(''); setPhone(''); setTrackingNumber(''); setOcrText(''); setAddress(''); setVillage(''); setHamlet(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined); setShowForm(false);
-    await refresh();
-    setNotice('Paket berhasil ditambahkan.');
+    if (editingPackage) {
+      const updated: DeliveryPackage = { ...editingPackage, recipient: recipient.trim(), phone: phone.trim(), trackingNumber: trackingNumber.trim(), address: address.trim(), village: village.trim(), hamlet: hamlet.trim(), notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, updatedAt: now };
+      await db.packages.put(updated);
+      setNotice('Data paket berhasil diperbarui.');
+    } else {
+      const item: DeliveryPackage = { id: newId(), recipient: recipient.trim(), phone: phone.trim(), trackingNumber: trackingNumber.trim(), address: address.trim(), village: village.trim(), hamlet: hamlet.trim(), notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending', createdAt: now, updatedAt: now, deliveredAt: null };
+      await db.transaction('rw', db.packages, db.deliveryHistory, async () => {
+        await db.packages.add(item);
+        await db.deliveryHistory.add({ id: newId(), packageId: item.id, status: 'pending', changedAt: now });
+      });
+      setNotice('Paket berhasil ditambahkan.');
+    }
+    resetPackageForm(); setShowForm(false); await refresh();
     window.setTimeout(() => setNotice(''), 2500);
   }
 
@@ -360,7 +380,7 @@ function App() {
   }
 
   async function removePackage(item: DeliveryPackage) {
-    if (!window.confirm(`Hapus paket atas nama ${item.recipient}?`)) return;
+    if (!window.confirm(`Hapus paket atas nama ${item.recipient}? Data riwayat paket ini juga akan dihapus.`)) return;
     await db.transaction('rw', db.packages, db.deliveryHistory, async () => {
       await db.packages.delete(item.id);
       await db.deliveryHistory.where('packageId').equals(item.id).delete();
@@ -404,6 +424,12 @@ function App() {
   }
 
     const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  const summaryStart = (() => { const d = new Date(summaryDate + 'T12:00:00'); if (summaryPeriod === 'day') return new Date(d.getFullYear(),d.getMonth(),d.getDate()); if (summaryPeriod === 'year') return new Date(d.getFullYear(),0,1); if (summaryPeriod === 'week') { const x = new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; } return new Date(0); })();
+  const summaryEnd = (() => { const d = new Date(summaryDate + 'T12:00:00'); if (summaryPeriod === 'day') return new Date(summaryStart.getTime()+86400000); if (summaryPeriod === 'week') return new Date(summaryStart.getTime()+7*86400000); if (summaryPeriod === 'year') return new Date(d.getFullYear()+1,0,1); return new Date(8640000000000000); })();
+  const summaryPackages = packages.filter(p => { const d = new Date(p.createdAt); return d >= summaryStart && d < summaryEnd; });
+  const summaryCounts = { all: summaryPackages.length, success: summaryPackages.filter(p=>p.status==='success').length, failed: summaryPackages.filter(p=>p.status==='failed').length, pending: summaryPackages.filter(p=>p.status==='pending').length };
+  const taunts = ['Hasil belum seberapa, gayanya luar biasa.','Kerja malas, maunya berkelas.','Banyak alasan, sedikit pencapaian.','Pengen kaya, usaha jangan seadanya.','Cicilan rajin datang, kamu malah jarang berjuang.','Hasilnya belum seberapa, ngeluhnya nggak kira-kira.','Target setinggi langit, gerak masih sulit.','Baru kerja sebentar, ngeluhnya seharian.','Target banyak, gerak sedikit.','Banyak gaya, minim tenaga.'];
+  const dailyTaunt = taunts[new Date().getDate() % taunts.length];
 
   return (
     <div className="app-shell min-h-screen min-w-0 overflow-x-hidden bg-[#f4f6fa]">
@@ -415,7 +441,7 @@ function App() {
               <div className="text-[11px] font-semibold tracking-[.18em] text-slate-300 mt-2">GAYA ELIT, KERJA SULIT</div>
               <div className="text-xs text-slate-400 mt-1">Kerjanya Gesit, Hidup Nggak Makin Sulit.</div>
             </div>
-            <div className="flex items-center gap-2 shrink-0"><button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Aktifkan mode malam' : 'Aktifkan mode siang'} className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">{theme === 'light' ? <Moon size={19}/> : <Sun size={19}/>}</button><div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div></div>
+            <div className="flex items-center gap-2 shrink-0"><button onClick={() => { setShowSearch(v => !v); if (showSearch) setSearch(''); }} aria-label="Buka pencarian" className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center"><Search size={19}/></button><button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Aktifkan mode malam' : 'Aktifkan mode siang'} className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">{theme === 'light' ? <Moon size={19}/> : <Sun size={19}/>}</button><div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div></div>
           </div>
           <div className="mt-5 text-xs sm:text-sm text-slate-300 capitalize">{today} <span className="text-slate-500">· Data tersimpan di perangkat ini</span></div>
           <h1 className="text-xl font-bold mt-2">Siap mengantar paket?</h1>
@@ -430,6 +456,7 @@ function App() {
 
       <main className="max-w-2xl mx-auto w-full min-w-0 px-3 sm:px-4 pb-28 safe-bottom">
         {notice && <div role="status" className="mt-4 panel px-3 sm:px-4 py-3 text-sm flex gap-2 items-start"><CheckCircle2 size={18} className="text-emerald-600 shrink-0"/><span className="break-words">{notice}</span></div>}
+        {showSearch && <div className="mt-3 panel p-2.5 flex items-center gap-2"><Search size={18} className="text-slate-400 shrink-0"/><input autoFocus value={search} onChange={e=>setSearch(e.target.value)} className="field !border-0 !bg-transparent !shadow-none !p-2" placeholder="Cari nama, resi, nomor, desa, dusun..."/><button type="button" onClick={()=>{setSearch('');setShowSearch(false);}} className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center" aria-label="Tutup pencarian"><X size={17}/></button></div>}
 
         {activeTab === 'home' && <>
           <section className="grid grid-cols-4 gap-2 mt-4">
@@ -449,6 +476,7 @@ function App() {
               ))}
             </div>
           </section>
+          <section className="panel mt-4 p-4 border-l-4 border-l-blue-500"><div className="text-[10px] uppercase tracking-[.16em] font-extrabold text-blue-600">Tamparan Realita GESIT</div><p className="text-base font-extrabold mt-2 leading-snug">“{dailyTaunt}”</p></section>
           <section className="panel mt-4 p-4">
             <div className="flex items-center justify-between gap-3">
               <div><div className="font-bold">Pekerjaan hari ini</div><p className="text-xs text-slate-500 mt-1">Pantau paket dan lanjutkan pengantaran.</p></div>
@@ -467,6 +495,12 @@ function App() {
             <button type="button" onClick={() => setShowForm(true)} className="btn-primary min-h-10 px-3 text-xs flex items-center gap-1.5 shrink-0"><Plus size={16}/> Tambah paket</button>
           </div>
           <div className="panel p-3 mb-3 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><CalendarDays size={14}/> Rekap paket</div>
+            <div className="grid grid-cols-4 gap-1.5">{([{id:'day',label:'Hari'},{id:'week',label:'Minggu'},{id:'year',label:'Tahun'},{id:'all',label:'Semua'}] as const).map(p=><button key={p.id} type="button" onClick={()=>setSummaryPeriod(p.id)} className={'rounded-xl py-2.5 text-[11px] font-bold '+(summaryPeriod===p.id?'bg-[#101827] text-white':'bg-slate-100 text-slate-600')}>{p.label}</button>)}</div>
+            {summaryPeriod !== 'all' && <label className="block text-[11px] font-semibold text-slate-500">Pilih tanggal acuan<input type="date" value={summaryDate} onChange={e=>setSummaryDate(e.target.value)} className="field mt-1 text-xs"/></label>}
+            <div className="grid grid-cols-4 gap-1.5 text-center">{([{k:'all',l:'Total'},{k:'success',l:'Berhasil'},{k:'failed',l:'Gagal'},{k:'pending',l:'Belum'}] as const).map(x=><div key={x.k} className="rounded-xl bg-slate-50 dark:bg-slate-900/50 p-2"><div className="text-lg font-extrabold">{summaryCounts[x.k]}</div><div className="text-[9px] text-slate-500">{x.l}</div></div>)}</div>
+          </div>
+          <div className="panel p-3 mb-3 space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Layers size={14}/> Filter & pengurutan</div>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-[11px] font-semibold text-slate-500">Desa<select value={villageFilter} onChange={e => { setVillageFilter(e.target.value); setHamletFilter('all'); }} className="field mt-1 text-xs"><option value="all">Semua desa</option>{villageOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
@@ -475,10 +509,6 @@ function App() {
               <label className="text-[11px] font-semibold text-slate-500">Kelompokkan<select value={groupBy} onChange={e => setGroupBy(e.target.value as 'village' | 'hamlet' | 'date')} className="field mt-1 text-xs"><option value="village">Per desa</option><option value="hamlet">Per dusun</option><option value="date">Per tanggal</option></select></label>
             </div>
             <div className="flex items-center justify-between gap-2"><label className="text-[11px] font-semibold text-slate-500 flex items-center gap-2">Urut tanggal<select value={dateSort} onChange={e => setDateSort(e.target.value as 'newest' | 'oldest')} className="field !w-auto !py-2 text-xs"><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select></label><button type="button" onClick={() => { setVillageFilter('all'); setHamletFilter('all'); setDateFilter(''); setDateSort('newest'); setGroupBy('village'); }} className="text-xs font-bold text-blue-600 px-2 py-2">Reset filter</button></div>
-          </div>
-          <div className="relative mb-3">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-            <input className="field pl-10" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari nama, nomor, atau alamat..."/>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-3 -mx-1 px-1">
             {(['all', 'pending', 'success', 'failed'] as Filter[]).map(key => <button key={key} onClick={() => setFilter(key)} className={`shrink-0 min-h-10 rounded-full px-3 py-2 text-xs font-semibold ${filter === key ? 'bg-[#101827] text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>{key === 'all' ? 'Semua' : statusText[key]}</button>)}
@@ -491,38 +521,28 @@ function App() {
               <p className="text-sm text-slate-500 mt-1">{packages.length === 0 ? 'Tambahkan paket pertama untuk memulai.' : 'Coba kata kunci atau filter lain.'}</p>
               {packages.length === 0 && <button onClick={() => setShowForm(true)} className="btn-primary mt-4">Tambah paket pertama</button>}
             </div>
-          ) : <div className="space-y-4">
-            {groupedVisible.map(([groupName, groupItems]) => <section key={groupName} className="space-y-3"><div className="flex items-center justify-between px-1"><h3 className="font-bold text-sm text-slate-700">{groupName}</h3><span className="text-[11px] text-slate-400">{groupItems.length} paket</span></div>{groupItems.map(item => <article key={item.id} className="panel p-3 sm:p-4 min-w-0">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-bold text-[15px] break-words">{item.recipient}</div>
-                  {item.trackingNumber && <div className="text-xs text-slate-500 mt-1">Resi: <span className="font-semibold">{item.trackingNumber}</span></div>}{item.phone && <div className="flex flex-wrap items-center gap-2 mt-1"><span className="text-xs text-slate-500">{item.phone}</span><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-bold"><MessageCircle size={13}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\d]/g, '')}`} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-blue-700 px-2 py-1 text-[11px] font-bold"><Phone size={13}/> Telepon</a></div>}
+          ) : <div className="space-y-2">
+            {groupedVisible.map(([groupName, groupItems]) => <section key={groupName} className="space-y-2"><div className="flex items-center justify-between px-1"><h3 className="font-bold text-xs text-slate-600">{groupName}</h3><span className="text-[10px] text-slate-400">{groupItems.length} paket</span></div>{groupItems.map(item => <article key={item.id} className="panel overflow-hidden">
+              <button type="button" onClick={() => setExpandedPackage(expandedPackage === item.id ? null : item.id)} className="w-full p-3 flex items-center gap-3 text-left">
+                <span className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0"><Package size={18}/></span>
+                <span className="min-w-0 flex-1"><span className="block font-bold text-sm truncate">{item.recipient}</span><span className="block text-[10px] text-slate-500 truncate">{item.trackingNumber || item.address}</span></span>
+                <span className={"text-[9px] font-bold px-2 py-1.5 rounded-full shrink-0 "+statusStyle[item.status]}>{statusText[item.status]}</span><ChevronDown size={17} className={"text-slate-400 transition-transform "+(expandedPackage===item.id?'rotate-180':'')}/>
+              </button>
+              {expandedPackage === item.id && <div className="px-3 pb-3 pt-2 border-t border-slate-100 dark:border-slate-700 space-y-2">
+                <div className="grid grid-cols-2 gap-2 text-xs"><div><span className="text-slate-400 block">Nomor HP</span><b>{item.phone || '-'}</b></div><div><span className="text-slate-400 block">Nomor resi</span><b className="break-all">{item.trackingNumber || '-'}</b></div><div className="col-span-2"><span className="text-slate-400 block">Wilayah</span><b>{[item.hamlet,item.village].filter(Boolean).join(', ') || '-'}</b></div><div className="col-span-2"><span className="text-slate-400 block">Alamat</span><b className="font-medium whitespace-pre-wrap break-words">{item.address}</b></div></div>
+                {item.notes && <p className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/40 rounded-lg p-2">{item.notes}</p>}
+                {item.photoDataUrl && <img src={item.photoDataUrl} alt={"Foto rumah "+item.recipient} className="house-photo"/>}
+                {typeof item.latitude === 'number' && typeof item.longitude === 'number' && <div className="text-[10px] text-slate-500">GPS: {item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</div>}
+                <div className="grid grid-cols-2 gap-2">
+                  {item.phone && <><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="action-button action-green"><MessageCircle size={15}/> WhatsApp</a><a href={"tel:"+item.phone.replace(/[^+\d]/g,'')} className="action-button action-blue"><Phone size={15}/> Telepon</a></>}
+                  <button type="button" onClick={()=>startEdit(item)} className="action-button action-blue"><Pencil size={15}/> Edit paket</button>
+                  <button type="button" onClick={()=>void removePackage(item)} className="action-button action-red"><Trash2 size={15}/> Hapus paket</button>
                 </div>
-                <span className={`shrink-0 text-[10px] font-bold px-2 py-1.5 rounded-full whitespace-nowrap ${statusStyle[item.status]}`}>{statusText[item.status]}</span>
-              </div>
-              {(item.village || item.hamlet) && <div className="text-xs text-slate-500 mt-2">{[item.hamlet, item.village].filter(Boolean).join(', ')}</div>}
-              <div className="flex gap-2 mt-3 text-sm text-slate-600 min-w-0"><MapPin size={17} className="shrink-0 text-slate-400 mt-0.5"/><span className="whitespace-pre-wrap break-words min-w-0">{item.address}</span></div>
-              {item.photoDataUrl && <div className="mt-3"><img src={item.photoDataUrl} alt={`Foto rumah penerima ${item.recipient}`} loading="lazy" className="house-photo" /></div>}
-              {item.notes && <p className="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg p-2 break-words">{item.notes}</p>}
-              {typeof item.latitude === 'number' && typeof item.longitude === 'number' ? (
-                <div className="mt-3 rounded-xl bg-blue-50 border border-blue-100 p-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-blue-800"><MapPin size={15}/> Titik lokasi tersimpan</div>
-                  <div className="text-[11px] text-blue-700 mt-1 break-all">{item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}</div>
-                  <div className="flex gap-2 mt-2">
-                    <button onClick={() => openMaps(item)} className="flex-1 min-h-10 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"><MapPin size={14}/> Navigasi Google Maps</button>
-                    <button onClick={() => void savePackageLocation(item)} disabled={locationBusy} className="btn-muted min-h-10 text-xs">Perbarui titik</button>
-                  </div>
-                </div>
-              ) : (
-                <button onClick={() => void savePackageLocation(item)} disabled={locationBusy} className="mt-3 w-full min-h-10 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><MapPin size={15}/> {locationBusy ? 'Mencari GPS...' : 'Simpan titik lokasi rumah'}</button>
-              )}
-              <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-slate-100">
-                {item.status !== 'success' && <button onClick={() => void updateStatus(item, 'success')} className="flex-1 min-w-[100px] min-h-10 bg-emerald-50 text-emerald-700 rounded-lg py-2 text-xs font-bold flex items-center justify-center gap-1.5"><Check size={15}/> Berhasil</button>}
-                {item.status !== 'failed' && <button onClick={() => void updateStatus(item, 'failed')} className="flex-1 min-w-[100px] min-h-10 bg-rose-50 text-rose-700 rounded-lg py-2 text-xs font-bold flex items-center justify-center gap-1.5"><AlertCircle size={15}/> Gagal</button>}
-                {item.status !== 'pending' && <button onClick={() => void updateStatus(item, 'pending')} className="btn-muted min-h-10 text-xs">Reset</button>}
-                <button onClick={() => void removePackage(item)} aria-label="Hapus paket" className="min-w-10 min-h-10 flex items-center justify-center text-slate-400 hover:text-rose-600"><Trash2 size={16}/></button>
-              </div>
-              {item.deliveredAt && <div className="text-[10px] text-slate-400 mt-2 flex items-center gap-1"><Clock3 size={12}/> Diperbarui {new Date(item.deliveredAt).toLocaleString('id-ID')}</div>}
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-700"><div className="text-[10px] font-bold text-slate-500 mb-2">UBAH STATUS PENGANTARAN</div><div className="grid grid-cols-3 gap-1.5">
+                  {([{v:'pending',l:'Belum',c:'action-amber'},{v:'success',l:'Berhasil',c:'action-green'},{v:'failed',l:'Gagal',c:'action-red'}] as const).map(st=><button key={st.v} type="button" onClick={()=>void updateStatus(item,st.v)} className={"action-button "+st.c+(item.status===st.v?' ring-2 ring-blue-400':'')}>{st.l}</button>)}
+                </div></div>
+                {typeof item.latitude === 'number' && typeof item.longitude === 'number' ? <button type="button" onClick={()=>openMaps(item)} className="action-button action-blue w-full"><Navigation size={15}/> Navigasi Google Maps</button> : <button type="button" onClick={()=>void savePackageLocation(item)} disabled={locationBusy} className="action-button action-blue w-full"><MapPin size={15}/> Simpan titik lokasi rumah</button>}
+              </div>}
             </article>)}</section>)}
           </div>}
         </section>
@@ -553,7 +573,7 @@ function App() {
           </>}
         </section>}
         {activeTab === 'contacts' && <section className="mt-4 space-y-3">
-          <div><h2 className="text-lg font-extrabold">Kontak penerima</h2><p className="text-xs text-slate-500 mt-1">Ketuk nama untuk membuka informasi lengkap.</p></div>
+          <div className="flex items-center justify-between"><div><h2 className="text-lg font-extrabold">Kontak penerima</h2><p className="text-xs text-slate-500 mt-1">Ketuk nama untuk membuka informasi lengkap.</p></div><span className="text-xs text-slate-400">{contactGroups.reduce((n,g)=>n+g[1].length,0)} kontak</span></div>
           <div className="flex gap-2"><button type="button" onClick={() => {setContactGroup('hamlet');setSelectedContact(null);}} className={"rounded-full px-4 py-2 text-xs font-bold " + (contactGroup === 'hamlet' ? 'bg-[#101827] text-white' : 'bg-white border border-slate-200 text-slate-600')}>Per dusun</button><button type="button" onClick={() => {setContactGroup('village');setSelectedContact(null);}} className={"rounded-full px-4 py-2 text-xs font-bold " + (contactGroup === 'village' ? 'bg-[#101827] text-white' : 'bg-white border border-slate-200 text-slate-600')}>Per desa</button></div>
           {contactGroups.length === 0 ? <div className="panel p-6 text-center"><Users size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada kontak</div><p className="text-sm text-slate-500 mt-1">Nomor HP penerima akan muncul di sini setelah dicatat pada paket.</p></div> : contactGroups.map(([groupName,items]) => <section key={groupName} className="space-y-2"><div className="flex items-center justify-between px-1"><h3 className="text-xs font-bold text-slate-500">{groupName}</h3><span className="text-[10px] text-slate-400">{items.length} kontak</span></div>{items.map(item => <div key={item.id} className="panel overflow-hidden">
             <button type="button" onClick={() => setSelectedContact(selectedContact === item.id ? null : item.id)} className="w-full p-3 flex items-center gap-3 text-left">
@@ -607,11 +627,11 @@ function App() {
           ))}
         </div>
       </nav>
-      {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowForm(false)}>
+      {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => { setShowForm(false); resetPackageForm(); }}>
         <div role="dialog" aria-modal="true" aria-labelledby="form-title" className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 max-h-[94dvh] overflow-y-auto overscroll-contain pb-[max(16px,env(safe-area-inset-bottom))]" onClick={e => e.stopPropagation()}>
           <div className="flex items-center justify-between gap-3 mb-4">
-            <div><h2 id="form-title" className="text-lg font-extrabold">Tambah paket</h2><p className="text-xs text-slate-500">Isi data penerima dan foto rumah.</p></div>
-            <button onClick={() => setShowForm(false)} className="p-2 rounded-full bg-slate-100 shrink-0" aria-label="Tutup"><X size={18}/></button>
+            <div><h2 id="form-title" className="text-lg font-extrabold">{editingPackage ? 'Edit paket' : 'Tambah paket'}</h2><p className="text-xs text-slate-500">{editingPackage ? 'Perbarui informasi paket penerima.' : 'Isi data penerima dan foto rumah.'}</p></div>
+            <button onClick={() => { setShowForm(false); resetPackageForm(); }} className="p-2 rounded-full bg-slate-100 shrink-0" aria-label="Tutup"><X size={18}/></button>
           </div>
           <form onSubmit={addPackage} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
@@ -649,7 +669,7 @@ function App() {
               </div> : <button type="button" disabled={photoBusy} onClick={() => photoRef.current?.click()} className="photo-picker"><span className="rounded-xl bg-blue-50 text-blue-600 p-3"><Camera size={22}/></span><span className="text-left"><span className="block font-bold text-sm">{photoBusy ? 'Memproses foto...' : 'Ambil foto rumah'}</span><span className="block text-xs text-slate-500 mt-0.5">Kamera belakang atau pilih dari galeri</span></span><ImagePlus className="ml-auto text-slate-400" size={20}/></button>}
               <p className="text-[11px] text-slate-400 mt-1.5">Foto otomatis diperkecil agar hemat ruang. Maksimal 15 MB sebelum kompresi.</p>
             </div>
-            <button type="submit" disabled={photoBusy} className="btn-primary w-full min-h-12 flex items-center justify-center gap-2"><Plus size={18}/> Simpan paket</button>
+            <button type="submit" disabled={photoBusy} className="btn-primary w-full min-h-12 flex items-center justify-center gap-2">{editingPackage ? <Check size={18}/> : <Plus size={18}/>} {editingPackage ? 'Simpan perubahan' : 'Simpan paket'}</button>
           </form>
         </div>
       </div>}
