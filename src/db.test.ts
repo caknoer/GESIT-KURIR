@@ -88,6 +88,17 @@ describe('GESIT backup and restore', () => {
     expect(() => inspectBackup(invalid)).toThrow(/Schema backup tidak didukung/);
   });
 
+  it('rejects an invalid restore mode without changing local data', async () => {
+    await db.packages.put(packageRow('keep'));
+    await expect(importDatabase(backup(), 'invalid' as any)).rejects.toThrow(/Mode pemulihan tidak valid/);
+    expect((await db.packages.toArray()).map(x => x.id)).toEqual(['keep']);
+  });
+
+  it('rejects an invalid backup ID when optional metadata is present', () => {
+    const invalid = { ...backup(), backupId: '   ' };
+    expect(() => inspectBackup(invalid)).toThrow(/ID backup tidak valid/);
+  });
+
   it('rejects an unsupported backup format', async () => {
     expect(() => inspectBackup({ app: 'OTHER', version: 9 })).toThrow(/Format backup/);
   });
