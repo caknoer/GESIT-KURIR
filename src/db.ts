@@ -30,6 +30,9 @@ function validateBackup(payload: unknown) {
     throw new Error('Format backup tidak dikenali atau versinya tidak didukung.');
   }
   if (!date(payload.exportedAt) || !record(payload.data)) throw new Error('Metadata atau struktur backup tidak valid.');
+  // Metadata ini ditambahkan pada backup yang lebih baru; backup v1 lama tetap diterima.
+  if (payload.schemaVersion !== undefined && payload.schemaVersion !== 1) throw new Error('Schema backup tidak didukung.');
+  if (payload.backupId !== undefined && !text(payload.backupId)) throw new Error('ID backup tidak valid.');
   const { packages, deliveryHistory, settings } = payload.data;
   if (!Array.isArray(packages) || !Array.isArray(deliveryHistory) || !Array.isArray(settings)) throw new Error('Struktur backup tidak lengkap.');
   if (![...packages, ...deliveryHistory, ...settings].every(record)) throw new Error('Ada baris data backup yang tidak valid.');
