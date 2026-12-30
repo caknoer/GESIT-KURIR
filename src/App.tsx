@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map, Users, MoreHorizontal, Navigation, Smartphone } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map, Users, MoreHorizontal, Navigation } from 'lucide-react';
 import { db, exportDatabase, importDatabase, inspectBackup, type RestoreMode } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
 
@@ -473,7 +473,7 @@ function App() {
           <div><h2 className="text-lg font-extrabold">Kontak penerima</h2><p className="text-xs text-slate-500 mt-1">Kontak disusun otomatis dari data paket yang memiliki nomor HP.</p></div>
           {packages.filter(p => p.phone.trim()).length === 0 ? <div className="panel p-6 text-center"><Users size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada kontak</div><p className="text-sm text-slate-500 mt-1">Nomor HP penerima akan muncul di sini setelah dicatat pada paket.</p></div> : packages.filter(p => p.phone.trim()).map(item => <article key={item.id} className="panel p-4">
             <div className="font-bold">{item.recipient}</div><div className="text-sm text-slate-500 mt-1">{item.phone}</div><div className="text-xs text-slate-400 mt-1">{[item.hamlet,item.village].filter(Boolean).join(', ')}</div>
-            <div className="grid grid-cols-2 gap-2 mt-3"><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="min-h-10 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2"><MessageCircle size={15}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\\d]/g, '')}`} className="min-h-10 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><Phone size={15}/> Telepon</a></div>
+            <div className="grid grid-cols-2 gap-2 mt-3"><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="min-h-10 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2"><MessageCircle size={15}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\d]/g, '')}`} className="min-h-10 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><Phone size={15}/> Telepon</a></div>
           </article>)}
         </section>}
         {activeTab === 'more' && <>
