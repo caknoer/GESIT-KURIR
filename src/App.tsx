@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map, Users, MoreHorizontal, Navigation, Smartphone } from 'lucide-react';
 import { db, exportDatabase, importDatabase, inspectBackup, type RestoreMode } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
 
@@ -11,6 +11,7 @@ declare global {
 }
 
 type Filter = 'all' | PackageStatus;
+type MainTab = 'home' | 'map' | 'packages' | 'contacts' | 'more';
 const statusText: Record<PackageStatus, string> = { pending: 'Belum diantar', success: 'Berhasil', failed: 'Gagal' };
 const statusStyle: Record<PackageStatus, string> = {
   pending: 'bg-amber-50 text-amber-700',
@@ -41,6 +42,7 @@ async function compressPhoto(file: File): Promise<string> {
 
 function App() {
   const [packages, setPackages] = useState<DeliveryPackage[]>([]);
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -371,26 +373,37 @@ function App() {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto w-full min-w-0 px-3 sm:px-4 pb-8 safe-bottom">
+      <main className="max-w-2xl mx-auto w-full min-w-0 px-3 sm:px-4 pb-28 safe-bottom">
         {notice && <div role="status" className="mt-4 panel px-3 sm:px-4 py-3 text-sm flex gap-2 items-start"><CheckCircle2 size={18} className="text-emerald-600 shrink-0"/><span className="break-words">{notice}</span></div>}
 
-        <section className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2 sm:gap-3 mt-4">
-          <button onClick={() => setShowForm(true)} className="btn-primary flex items-center justify-center gap-2 min-h-12"><Plus size={19}/> Tambah paket</button>
-          <button onClick={() => void downloadBackup()} disabled={busy} className="btn-muted flex items-center justify-center gap-2 min-h-12"><ArrowDownToLine size={18}/> Backup data</button>
-        </section>
-
-        <section className="panel mt-4 p-3 sm:p-4">
-          <div className="flex items-center gap-2 font-bold"><ClipboardList size={18} className="text-blue-600"/> Ringkasan pengiriman</div>
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mt-3 text-center">
-            {(['all', 'pending', 'success', 'failed'] as Filter[]).map(key => (
-              <button key={key} onClick={() => setFilter(key)} className={`min-w-0 rounded-xl py-3 px-1 ${filter === key ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'}`}>
-                <div className="text-xl font-extrabold">{counts[key]}</div>
-                <div className="text-[9px] sm:text-[10px] leading-tight text-slate-500 mt-1">{key === 'all' ? 'Semua' : statusText[key]}</div>
-              </button>
-            ))}
-          </div>
-        </section>
-
+        {activeTab === 'home' && <>
+          <section className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2 sm:gap-3 mt-4">
+            <button onClick={() => setShowForm(true)} className="btn-primary flex items-center justify-center gap-2 min-h-12"><Plus size={19}/> Tambah paket</button>
+            <button onClick={() => void downloadBackup()} disabled={busy} className="btn-muted flex items-center justify-center gap-2 min-h-12"><ArrowDownToLine size={18}/> Backup data</button>
+          </section>
+          <section className="panel mt-4 p-3 sm:p-4">
+            <div className="flex items-center gap-2 font-bold"><ClipboardList size={18} className="text-blue-600"/> Ringkasan pengiriman</div>
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mt-3 text-center">
+              {(['all', 'pending', 'success', 'failed'] as Filter[]).map(key => (
+                <button key={key} onClick={() => { setFilter(key); setActiveTab('packages'); }} className={`min-w-0 rounded-xl py-3 px-1 ${filter === key ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'}`}>
+                  <div className="text-xl font-extrabold">{counts[key]}</div>
+                  <div className="text-[9px] sm:text-[10px] leading-tight text-slate-500 mt-1">{key === 'all' ? 'Semua' : statusText[key]}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="panel mt-4 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div><div className="font-bold">Pekerjaan hari ini</div><p className="text-xs text-slate-500 mt-1">Pantau paket dan lanjutkan pengantaran.</p></div>
+              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><Truck size={22}/></div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 mt-3">
+              <button onClick={() => setActiveTab('packages')} className="btn-muted min-h-10 text-xs">Lihat daftar paket</button>
+              <button onClick={() => setActiveTab('map')} className="btn-muted min-h-10 text-xs">Buka titik lokasi</button>
+            </div>
+          </section>
+        </>}
+        {activeTab === 'packages' && <>
         <section className="mt-5 sm:mt-6 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="font-extrabold text-lg">Daftar paket</h2>
@@ -448,6 +461,27 @@ function App() {
           </div>}
         </section>
 
+        </>}
+        {activeTab === 'map' && <section className="mt-4 space-y-3">
+          <div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-extrabold">Peta pengantaran</h2><p className="text-xs text-slate-500 mt-1">Titik GPS yang sudah disimpan pada paket.</p></div><span className="text-xs font-semibold text-blue-700 bg-blue-50 rounded-full px-3 py-1">{packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number').length} titik</span></div>
+          {packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number').length === 0 ? <div className="panel p-6 text-center"><MapPin size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada titik lokasi</div><p className="text-sm text-slate-500 mt-1">Simpan koordinat GPS dari detail paket. Setelah itu, lokasi bisa dibuka di Google Maps.</p><button onClick={() => setActiveTab('packages')} className="btn-primary mt-4">Buka daftar paket</button></div> : packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number').map(item => <article key={item.id} className="panel p-4">
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-bold break-words">{item.recipient}</div><div className="text-xs text-slate-500 mt-1">{[item.hamlet,item.village].filter(Boolean).join(', ') || 'Wilayah belum diisi'}</div><p className="text-xs text-slate-600 mt-2 break-words">{item.address}</p><div className="text-[11px] text-slate-400 mt-2">{item.latitude?.toFixed(6)}, {item.longitude?.toFixed(6)}</div></div><span className={`text-[10px] font-bold px-2 py-1 rounded-full ${statusStyle[item.status]}`}>{statusText[item.status]}</span></div>
+            <button onClick={() => openMaps(item)} className="btn-primary w-full min-h-11 mt-3 flex items-center justify-center gap-2"><Navigation size={16}/> Navigasi Google Maps</button>
+          </article>)}
+        </section>}
+        {activeTab === 'contacts' && <section className="mt-4 space-y-3">
+          <div><h2 className="text-lg font-extrabold">Kontak penerima</h2><p className="text-xs text-slate-500 mt-1">Kontak disusun otomatis dari data paket yang memiliki nomor HP.</p></div>
+          {packages.filter(p => p.phone.trim()).length === 0 ? <div className="panel p-6 text-center"><Users size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada kontak</div><p className="text-sm text-slate-500 mt-1">Nomor HP penerima akan muncul di sini setelah dicatat pada paket.</p></div> : packages.filter(p => p.phone.trim()).map(item => <article key={item.id} className="panel p-4">
+            <div className="font-bold">{item.recipient}</div><div className="text-sm text-slate-500 mt-1">{item.phone}</div><div className="text-xs text-slate-400 mt-1">{[item.hamlet,item.village].filter(Boolean).join(', ')}</div>
+            <div className="grid grid-cols-2 gap-2 mt-3"><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="min-h-10 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2"><MessageCircle size={15}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\\d]/g, '')}`} className="min-h-10 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><Phone size={15}/> Telepon</a></div>
+          </article>)}
+        </section>}
+        {activeTab === 'more' && <>
+          <section className="panel mt-4 p-4">
+            <div className="font-bold flex items-center gap-2"><MoreHorizontal size={18}/> Pengaturan tampilan</div>
+            <p className="text-xs text-slate-500 mt-1">Pilih tema yang nyaman untuk kondisi kerja.</p>
+            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="btn-muted w-full min-h-11 mt-3 flex items-center justify-center gap-2">{theme === 'light' ? <Moon size={17}/> : <Sun size={17}/>} Aktifkan mode {theme === 'light' ? 'gelap' : 'terang'}</button>
+          </section>
         <section className="panel mt-5 sm:mt-6 p-3 sm:p-4">
           <div className="flex items-center gap-2 font-bold"><Archive size={18} className="text-blue-600"/> Pindahkan / pulihkan data</div>
           <p className="text-xs text-slate-500 mt-1">File divalidasi sebelum database diubah. Foto rumah dan koordinat ikut dipulihkan jika tersedia.</p>
@@ -462,9 +496,30 @@ function App() {
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
         </section>
-        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT PWA v1.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
+          <section className="panel mt-4 p-4">
+            <div className="font-bold">Tentang GESIT</div><div className="text-sm text-slate-600 mt-2">GESIT PWA v1.0</div><p className="text-xs text-slate-500 mt-1">Gaya Elit, Kerja Sulit. Kerjanya Gesit, Hidup Nggak Makin Sulit.</p>
+          </section>
+        </>}
+        <footer className="text-center text-[11px] text-slate-400 mt-7 pb-4">GESIT PWA v1.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
       </main>
 
+
+      <nav aria-label="Navigasi utama" className="gesit-bottom-nav fixed z-40 bottom-0 left-0 right-0 px-3 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
+        <div className="gesit-nav-inner max-w-xl mx-auto grid grid-cols-5 items-center gap-1 rounded-[22px] p-1.5">
+          {([
+            { id: 'home', label: 'Beranda', icon: House },
+            { id: 'map', label: 'Peta', icon: Map },
+            { id: 'packages', label: 'Paket', icon: Package },
+            { id: 'contacts', label: 'Kontak', icon: Users },
+            { id: 'more', label: 'Lainnya', icon: MoreHorizontal }
+          ] as const).map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined} className={`gesit-nav-item min-w-0 min-h-[58px] rounded-2xl flex flex-col items-center justify-center gap-1 ${activeTab === id ? 'is-active' : ''}`}>
+              <Icon size={20} strokeWidth={activeTab === id ? 2.5 : 1.9}/>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
       {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowForm(false)}>
         <div role="dialog" aria-modal="true" aria-labelledby="form-title" className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 max-h-[94dvh] overflow-y-auto overscroll-contain pb-[max(16px,env(safe-area-inset-bottom))]" onClick={e => e.stopPropagation()}>
           <div className="flex items-center justify-between gap-3 mb-4">
