@@ -10,7 +10,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa.svg'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon-96x96.png',
+        'apple-touch-icon.png'
+      ],
       manifest: {
         name: 'GESIT PWA',
         short_name: 'GESIT',
@@ -22,7 +26,18 @@ export default defineConfig({
         scope: base,
         start_url: base,
         icons: [
-          { src: `${base}pwa.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
+          {
+            src: `${base}web-app-manifest-192x192.png`,
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: `${base}web-app-manifest-512x512.png`,
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable'
+          }
         ]
       },
       workbox: {
