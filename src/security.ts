@@ -107,3 +107,79 @@ export async function verifyLocalAuth(record: LocalAuthRecord, password: string,
     return false;
   }
 }
+
+export interface EncryptedBackupEnvelope {
+  app: 'GESIT';
+  format: 'gesit-encrypted-backup';
+  version: 1;
+  kdf: 'PBKDF2-SHA256';
+  iterations: number;
+  salt: string;
+  iv: string;
+  ciphertext: string;
+}
+
+export async function encryptBackupPayload(payload: unknown, password: string): Promise<EncryptedBackupEnvelope> {
+  if (password.length < 10) throw new Error('Password backup minimal 10 karakter.');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const iterations = PBKDF2_ITERATIONS;
+  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt']
+  );
+  const additionalData = encoder.encode('GESIT|gesit-encrypted-backup|1');
+  const plaintext = encoder.encode(JSON.stringify(payload));
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, plaintext);
+  return {
+    app: 'GESIT',
+    format: 'gesit-encrypted-backup',
+    version: 1,
+    kdf: 'PBKDF2-SHA256',
+    iterations,
+    salt: toBase64(salt),
+    iv: toBase64(iv),
+    ciphertext: toBase64(new Uint8Array(ciphertext))
+  };
+}
+
+export async function decryptBackupPayload(envelope: unknown, password: string): Promise<unknown> {
+  if (!recordLike(envelope) || envelope.app !== 'GESIT' || envelope.format !== 'gesit-encrypted-backup' ||
+      envelope.version !== 1 || envelope.kdf !== 'PBKDF2-SHA256' ||
+      !Number.isInteger(envelope.iterations) || envelope.iterations < 100_000 || envelope.iterations > 2_000_000 ||
+      typeof envelope.salt !== 'string' || typeof envelope.iv !== 'string' || typeof envelope.ciphertext !== 'string') {
+    throw new Error('Format backup terenkripsi tidak valid atau tidak didukung.');
+  }
+  const salt = fromBase64(envelope.salt);
+  const iv = fromBase64(envelope.iv);
+  const ciphertext = fromBase64(envelope.ciphertext);
+  if (salt.length !== 16 || iv.length !== 12 || ciphertext.length < 17 || ciphertext.length > 150 * 1024 * 1024) {
+    throw new Error('Ukuran data backup terenkripsi tidak valid.');
+  }
+  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: envelope.iterations, hash: 'SHA-256' },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+  try {
+    const plaintext = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv, additionalData: encoder.encode('GESIT|gesit-encrypted-backup|1') },
+      key,
+      ciphertext
+    );
+    return JSON.parse(decoder.decode(plaintext)) as unknown;
+  } catch {
+    throw new Error('Password salah atau file backup telah berubah/rusak.');
+  }
+}
+
+function recordLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
