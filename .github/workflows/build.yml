@@ -1,8 +1,8 @@
-name: Build GESIT Lite
+name: Build GESIT PWA
 
 on:
   push:
-    branches: [main, gesit-lite-v1]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -14,5 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
       - run: npm install
       - run: npm run build
