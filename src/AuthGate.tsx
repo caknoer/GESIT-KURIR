@@ -33,10 +33,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [showSetup, setShowSetup] = useState(false);
 
   useEffect(() => {
+    const lock = () => { setUnlocked(false); setPassword(''); setOtp(''); };
+    window.addEventListener('gesit:lock', lock);
     let alive = true;
     void readAuth().then(value => { if (alive) { setAccount(value); setLoading(false); } })
       .catch(e => { if (alive) { setError(e instanceof Error ? e.message : 'Gagal membaca akun.'); setLoading(false); } });
-    return () => { alive = false; };
+    return () => { alive = false; window.removeEventListener('gesit:lock', lock); };
   }, []);
 
   async function register(e: FormEvent) {
@@ -80,7 +82,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     e.preventDefault(); if (!account) return;
     setBusy(true); setError('');
     try {
-      const ok = await verifyLocalAuth(account, password, otp);
+      const usernameMatches = username.trim().toLocaleLowerCase('id-ID') === account.username.trim().toLocaleLowerCase('id-ID');
+      const ok = usernameMatches && await verifyLocalAuth(account, password, otp);
       if (!ok) { setError(account.totp ? 'Password atau kode authenticator salah.' : 'Username atau password salah.'); return; }
       setUnlocked(true); setPassword(''); setOtp('');
     } catch { setError('Gagal memverifikasi akun.'); }
