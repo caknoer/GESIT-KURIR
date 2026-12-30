@@ -131,7 +131,7 @@ function App() {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Browser tidak mendukung akses kamera.');
         if (!window.BarcodeDetector) throw new Error('Pemindai barcode belum didukung browser ini. Gunakan Chrome terbaru.');
-        const detector = new window.BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'qr_code', 'itf', 'codabar', 'upc_a', 'upc_e'] });
+        const detector = new window.BarcodeDetector({ formats: ['code_128', 'qr_code'] });
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
         if (!active || !videoRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
         videoRef.current.srcObject = stream;
@@ -167,7 +167,7 @@ function App() {
         });
       }
       if (!window.Tesseract) throw new Error('Mesin OCR tidak tersedia.');
-      const worker = await window.Tesseract.createWorker('eng');
+      const worker = await window.Tesseract.createWorker('ind+eng');
       try {
         const result = await worker.recognize(file);
         const raw = result.data.text.trim();
