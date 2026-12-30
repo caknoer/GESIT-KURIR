@@ -66,7 +66,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     const lock = () => { setUnlocked(false); setPassword(''); setOtp(''); };
     window.addEventListener('gesit:lock', lock);
     let alive = true;
-    void readAuth().then(value => { if (alive) { setAccount(value); setLoading(false); } })
+    void readAuth().then(value => { if (alive) { setAccount(value); setUsername(value?.username ?? ''); setLoading(false); } })
       .catch(e => { if (alive) { setError(e instanceof Error ? e.message : 'Gagal membaca akun.'); setLoading(false); } });
     return () => { alive = false; window.removeEventListener('gesit:lock', lock); };
   }, []);
@@ -156,7 +156,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <p className="gesit-auth-description">Data kerja tersimpan di perangkat ini. Masuk untuk membuka aplikasi.</p>
         <form onSubmit={login}>
           <label className="gesit-auth-label">Username
-            <input className="gesit-auth-input" autoComplete="username" value={username || account.username} onChange={e=>setUsername(e.target.value)} placeholder={account.username}/>
+            <input className="gesit-auth-input" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder={account.username}/>
           </label>
           <label className="gesit-auth-label">Password
             <input className="gesit-auth-input" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Masukkan password"/>
