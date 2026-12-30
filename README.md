@@ -7,9 +7,16 @@ GESIT PWA adalah aplikasi pendamping kerja kurir berbasis web yang dapat dipasan
 
 ## Status proyek
 
-Versi proyek saat ini: **1.2.0**
+Versi produk saat ini: **v1.0**  
+Tahap pengembangan: **Phase 0 — audit dan stabilisasi**
 
-Repositori ini merupakan fondasi PWA GESIT yang sedang dikembangkan. Jangan menganggap seluruh rancangan fitur GESIT sudah tersedia. Fitur yang belum tercantum sebagai tersedia masih masuk tahap pengembangan.
+Penomoran versi GESIT mengikuti fase utama:
+- Phase 1 menggunakan versi produk **v1.0**.
+- Saat memasuki Phase 2, versi produk berubah menjadi **v2.0**.
+- Perbaikan dan penambahan fitur dalam fase yang sama tidak menaikkan versi produk.
+- Versi database dan format backup dikelola terpisah dari versi produk.
+
+Repositori ini merupakan fondasi PWA GESIT yang sedang diaudit dan distabilkan. Jangan menganggap seluruh rancangan fitur GESIT sudah tersedia. Fitur yang belum tercantum sebagai tersedia masih masuk tahap pengembangan.
 
 ## Fitur yang tersedia pada kode saat ini
 
@@ -39,7 +46,7 @@ Repositori ini merupakan fondasi PWA GESIT yang sedang dikembangkan. Jangan meng
 
 ## Menjalankan secara lokal
 
-Membutuhkan Node.js 20 atau lebih baru.
+Membutuhkan Node.js 22 atau lebih baru.
 
 ```bash
 npm install
@@ -63,7 +70,7 @@ Pastikan pengaturan repository:
 Alamat deployment:
 https://caknoer.github.io/GESIT-KURIR/
 
-Konfigurasi Vite dan PWA sudah menggunakan base path `/GESIT-KURIR/`.
+Konfigurasi Vite dan PWA menggunakan base path `/GESIT-KURIR/`.
 
 ## Penyimpanan dan kompatibilitas data
 
@@ -72,7 +79,6 @@ Data aplikasi disimpan secara lokal di browser/perangkat. Data tidak otomatis te
 **Penting:** nama database IndexedDB saat ini tetap `GESIT_LITE_DB` untuk menjaga kompatibilitas dengan data yang mungkin sudah tersimpan dari versi sebelumnya. Jangan mengganti nama database atau menghapus object store tanpa membuat strategi migrasi data terlebih dahulu.
 
 Format backup saat ini:
-
 - `app`: `GESIT`
 - `format`: `gesit-local-backup`
 - `version`: `1`
@@ -90,8 +96,10 @@ Backup JSON ini disiapkan sebagai jembatan migrasi ke versi Android Native Kotli
 - Data lokal dapat hilang jika data situs/browser dihapus atau perangkat rusak. Buat backup secara berkala.
 - Backup yang berisi foto dapat berukuran besar. Simpan salinannya di tempat aman.
 
-## Arah pengembangan
+## Audit dan arah pengembangan
 
-Pengembangan berikutnya mencakup audit dan penyelarasan fitur dengan rancangan GESIT, pemisahan modul, peningkatan Smart Address Memory, peta interaktif, pengelolaan kontak, serta persiapan standar data bersama untuk GESIT Android Native.
+Catatan audit Phase 0: [docs/PHASE-0-AUDIT.md](docs/PHASE-0-AUDIT.md).
+
+Phase 0 berfokus pada keamanan data, backup/restore, pengujian, reproducible build, dan stabilitas PWA. Setelah gerbang Phase 0 lulus, Phase 1 berfokus pada penyempurnaan pengelolaan paket, kontak, dan memori alamat.
 
 GESIT PWA dan GESIT Android Native merupakan target platform berbeda. PWA tetap dipertahankan, sementara versi native nantinya dibangun dengan Kotlin dan Jetpack Compose tanpa mengorbankan kompatibilitas backup.
