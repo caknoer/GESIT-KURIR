@@ -137,7 +137,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     try {
       const throttle = await readLoginThrottle();
       if (throttle.lockedUntil > Date.now()) {
-        const seconds = Math.ceil((throttle.lockedUntil - Date.now()) / 1000);
         setLockedUntil(throttle.lockedUntil);
         setError('');
         return;
