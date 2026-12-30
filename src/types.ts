@@ -5,6 +5,8 @@ export interface DeliveryPackage {
   recipient: string;
   phone: string;
   address: string;
+  village?: string;
+  hamlet?: string;
   notes: string;
   photoDataUrl?: string;
   latitude?: number;
