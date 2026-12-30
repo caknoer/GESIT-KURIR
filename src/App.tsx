@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map, Users, MoreHorizontal, Navigation } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers, House, Map as MapIcon, Users, MoreHorizontal, Navigation } from 'lucide-react';
 import { db, exportDatabase, importDatabase, inspectBackup, type RestoreMode } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
 
@@ -508,7 +508,7 @@ function App() {
         <div className="gesit-nav-inner max-w-xl mx-auto grid grid-cols-5 items-center gap-1 rounded-[22px] p-1.5">
           {([
             { id: 'home', label: 'Beranda', icon: House },
-            { id: 'map', label: 'Peta', icon: Map },
+            { id: 'map', label: 'Peta', icon: MapIcon },
             { id: 'packages', label: 'Paket', icon: Package },
             { id: 'contacts', label: 'Kontak', icon: Users },
             { id: 'more', label: 'Lainnya', icon: MoreHorizontal }
