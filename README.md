@@ -42,6 +42,7 @@ Fitur di bawah ini merujuk pada implementasi aplikasi saat ini. Rencana pengemba
 - Ringkasan jumlah data penerima dan informasi pengantaran.
 - Ringkasan data yang masih perlu dilengkapi.
 - Penanda data penerima yang belum lengkap.
+- Rekap jumlah data penerima berdasarkan hari, minggu, tahun, atau total, beserta status terakhir dan tingkat keberhasilan saat ini.
 - Kutipan pengingat dan sindiran yang berganti secara berkala.
 - Akses cepat ke bagian penting aplikasi.
 
@@ -50,6 +51,8 @@ Fitur di bawah ini merujuk pada implementasi aplikasi saat ini. Rencana pengemba
 - Menambahkan data penerima.
 - Menyimpan nama, nomor telepon, alamat, desa, dusun, dan catatan patokan.
 - Mengedit dan menghapus data penerima.
+- Mengubah status pengantaran menjadi belum diantar, berhasil, atau gagal.
+- Mencatat perubahan status pengantaran ke riwayat lokal.
 - Melihat detail data dalam daftar yang dapat dibuka dan ditutup.
 - Pencarian data penerima.
 - Filter wilayah desa dan dusun.
