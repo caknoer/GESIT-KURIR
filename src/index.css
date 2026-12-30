@@ -292,7 +292,7 @@ input, textarea { font-size: 16px; }
 
 
 /* GESIT v1.0 default interface */
-:root { --gesit-accent:#2456e8; --gesit-navy:#101827; --gesit-tint:#eaf0ff; --gesit-radius:10px; }
+:root { --gesit-accent:#2456e8; --gesit-navy:#101827; --gesit-tint:#eaf0ff; --gesit-radius:10px; --accent:#2456e8; --navy:#101827; --tint:#eaf0ff; }
 .app-shell { background:#eaf0ff; color:#172033; }
 .dark .app-shell, .dark body { background:#0b1220; color:#e5eaf2; }
 .app-header { background:#101827; border-radius:0 0 24px 24px; }
@@ -310,6 +310,7 @@ input, textarea { font-size: 16px; }
 .action-blue { background:#eaf0ff; color:#2456e8; }
 .action-red { background:#ffe4e6; color:#be123c; }
 .field { border-radius:10px; }
+.setting-label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:650; }
 .more-action { display:flex; align-items:center; gap:9px; padding:12px; background:#eaf0ff; font-size:12px; font-weight:700; }
 .gesit-bottom-nav { background:transparent; }
 .gesit-nav-inner { background:#101827; box-shadow:0 8px 30px rgba(0,0,0,.2); }
