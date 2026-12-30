@@ -3,7 +3,7 @@ export type PackageStatus = 'pending' | 'success' | 'failed';
 export interface DeliveryPackage {
   id: string;
   recipient: string;
-  phone: string;
+  phone: string;\n  trackingNumber?: string;
   address: string;
   village?: string;
   hamlet?: string;
