@@ -223,3 +223,51 @@ input, textarea { font-size: 16px; }
 }
 .dark .more-action { background: rgba(30,41,59,.62); border-color: rgba(148,163,184,.12); }
 .dark .more-action-icon { color: #bfdbfe; background: rgba(30,64,115,.58); }
+
+
+/* Compact dashboard shortcuts */
+.home-shortcut {
+  min-height: 76px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 7px; border-radius: 18px;
+  color: #2456e8; background: rgba(255,255,255,.78);
+  border: 1px solid rgba(148,163,184,.22);
+  box-shadow: 0 6px 18px rgba(30,53,88,.055);
+  font-size: 10px; font-weight: 750;
+}
+.home-shortcut:active { transform: scale(.96); }
+.dark .home-shortcut { background: rgba(20,32,52,.78); color: #bfdbfe; border-color: rgba(148,163,184,.15); }
+
+/* Stylized local pin map. It visualizes saved GPS points, not a live basemap. */
+.map-canvas {
+  height: 310px;
+  background-color: #e8eee7;
+  background-image:
+    linear-gradient(35deg, transparent 46%, rgba(255,255,255,.72) 47%, rgba(255,255,255,.72) 49%, transparent 50%),
+    linear-gradient(115deg, transparent 43%, rgba(255,255,255,.7) 44%, rgba(255,255,255,.7) 46%, transparent 47%),
+    repeating-linear-gradient(0deg, transparent 0 38px, rgba(148,163,184,.13) 39px 40px),
+    repeating-linear-gradient(90deg, transparent 0 42px, rgba(148,163,184,.12) 43px 44px);
+}
+.map-road { position:absolute; background:#fff; border:1px solid rgba(203,213,225,.8); border-radius:999px; z-index:1; }
+.map-road-a { width:130%; height:13px; left:-12%; top:43%; transform:rotate(-17deg); }
+.map-road-b { width:120%; height:9px; left:-8%; top:72%; transform:rotate(23deg); }
+.map-road-c { width:10px; height:130%; left:36%; top:-15%; transform:rotate(22deg); }
+.map-road-d { width:8px; height:120%; left:76%; top:-10%; transform:rotate(-28deg); }
+.map-water { position:absolute; width:42%; height:24%; right:-8%; top:5%; background:#b8dce9; opacity:.75; border-radius:48% 0 0 55%; transform:rotate(-18deg); }
+.map-park { position:absolute; width:27%; height:24%; left:5%; bottom:4%; background:#c8dfbd; opacity:.85; border-radius:42% 58% 48% 52%; }
+.map-marker {
+  position:absolute; z-index:5; width:31px; height:31px; transform:translate(-50%,-50%);
+  border:2px solid #fff; border-radius:50% 50% 50% 5px; rotate:-45deg;
+  background:#2563eb; color:#fff; box-shadow:0 3px 9px rgba(15,23,42,.32);
+  display:flex; align-items:center; justify-content:center;
+}
+.map-marker span { rotate:45deg; font-size:10px; line-height:1; font-weight:800; }
+.map-marker.is-selected { z-index:8; background:#e11d48; scale:1.18; }
+.map-list-number {
+  width:29px; height:29px; flex:0 0 29px; display:flex; align-items:center; justify-content:center;
+  border-radius:50%; background:#2563eb; color:white; font-size:11px; font-weight:800;
+}
+.map-list-number.is-selected { background:#e11d48; }
+.dark .map-canvas { background-color:#1b2b38; border-color:#334155; }
+.dark .map-road { background:#526273; border-color:#64748b; }
+.dark .map-water { background:#28516a; }
+.dark .map-park { background:#345b48; }
