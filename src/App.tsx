@@ -325,7 +325,7 @@ function App() {
     finally { setBusy(false); window.setTimeout(() => setNotice(''), 3000); }
   }
 
-async function restoreBackup(file?: File) {
+  async function restoreBackup(file?: File) {
     if (!file) return;
     setBusy(true);
     try {
@@ -333,7 +333,7 @@ async function restoreBackup(file?: File) {
       const parsed: unknown = JSON.parse(await file.text());
       const summary = inspectBackup(parsed);
       const action = restoreMode === 'replace' ? 'MENGGANTI seluruh data lokal' : 'MENGGABUNGKAN data dengan data lokal';
-      if (!window.confirm(`Backup valid.\\n\\nPaket: ${summary.packages}\\nRiwayat: ${summary.deliveryHistory}\\nPengaturan: ${summary.settings}\\n\\nMode: ${action}.\\n\\nLanjutkan?`)) return;
+      if (!window.confirm(`Backup valid.\n\nPaket: ${summary.packages}\nRiwayat: ${summary.deliveryHistory}\nPengaturan: ${summary.settings}\n\nMode: ${action}.\n\nLanjutkan?`)) return;
       const imported = await importDatabase(parsed, restoreMode);
       await refresh();
       setNotice(`Pemulihan selesai: ${imported.packages} paket, ${imported.deliveryHistory} riwayat, dan ${imported.settings} pengaturan.`);
