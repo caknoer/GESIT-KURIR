@@ -101,7 +101,7 @@ function App() {
   }, [visible, groupBy]);
 
   function whatsappUrl(phoneNumber: string) {
-    let digits = phoneNumber.replace(/\\D/g, '');
+    let digits = phoneNumber.replace(/\D/g, '');
     if (digits.startsWith('0')) digits = '62' + digits.slice(1);
     if (!digits.startsWith('62')) digits = '62' + digits;
     return `https://wa.me/${digits}`;
@@ -322,7 +322,7 @@ function App() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-bold text-[15px] break-words">{item.recipient}</div>
-                  {item.phone && <div className="flex flex-wrap items-center gap-2 mt-1"><span className="text-xs text-slate-500">{item.phone}</span><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-bold"><MessageCircle size={13}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\\d]/g, '')}`} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-blue-700 px-2 py-1 text-[11px] font-bold"><Phone size={13}/> Telepon</a></div>}
+                  {item.phone && <div className="flex flex-wrap items-center gap-2 mt-1"><span className="text-xs text-slate-500">{item.phone}</span><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-bold"><MessageCircle size={13}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\d]/g, '')}`} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-blue-700 px-2 py-1 text-[11px] font-bold"><Phone size={13}/> Telepon</a></div>}
                 </div>
                 <span className={`shrink-0 text-[10px] font-bold px-2 py-1.5 rounded-full whitespace-nowrap ${statusStyle[item.status]}`}>{statusText[item.status]}</span>
               </div>
