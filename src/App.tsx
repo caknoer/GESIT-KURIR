@@ -346,7 +346,7 @@ function App() {
                 <button onClick={() => void removePackage(item)} aria-label="Hapus paket" className="min-w-10 min-h-10 flex items-center justify-center text-slate-400 hover:text-rose-600"><Trash2 size={16}/></button>
               </div>
               {item.deliveredAt && <div className="text-[10px] text-slate-400 mt-2 flex items-center gap-1"><Clock3 size={12}/> Diperbarui {new Date(item.deliveredAt).toLocaleString('id-ID')}</div>}
-            </article>)}
+            </article>)}</section>)}
           </div>}
         </section>
 
