@@ -36,7 +36,7 @@ export async function fetchMaduraNews(sources: NewsSource[]): Promise<NewsItem[]
     const endpoint='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(source.url);
     const response=await fetch(endpoint,{signal:AbortSignal.timeout(15000),cache:'no-store'});
     if(!response.ok) throw new Error(source.name+' tidak merespons');
-    const payload=await response.json() as {status?:string;items?:Array<{title?:string;link?:string;description?:string;content?:string;pubDate?:string;thumbnail?:string;enclosure?:{link?:string}}>};
+    const payload=await response.json() as {status?:string;items?:Array<{title?:string;link?:string;description?:string;content?:string;pubDate?:string;author?:string;thumbnail?:string;enclosure?:{link?:string}}>};
     if(payload.status!=='ok'||!Array.isArray(payload.items)) throw new Error(source.name+' tidak menyediakan RSS valid');
     return payload.items.map((item,index)=>({
       id:source.id+'-'+(item.link||item.title||index),
@@ -44,7 +44,7 @@ export async function fetchMaduraNews(sources: NewsSource[]): Promise<NewsItem[]
       link:item.link||'',
       description:clean(item.description||item.content||'').slice(0,420),
       date:item.pubDate||'',
-      source:source.name,
+      source:source.local?source.name:(item.author||source.name),
       local:source.local,
       image:item.thumbnail||item.enclosure?.link
     })).filter(item=>item.title&&item.link&&isMaduraStory(item));
