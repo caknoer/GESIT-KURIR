@@ -150,7 +150,7 @@ export async function encryptBackupPayload(payload: unknown, password: string): 
 export async function decryptBackupPayload(envelope: unknown, password: string): Promise<unknown> {
   if (!recordLike(envelope) || envelope.app !== 'GESIT' || envelope.format !== 'gesit-encrypted-backup' ||
       envelope.version !== 1 || envelope.kdf !== 'PBKDF2-SHA256' ||
-      !Number.isInteger(envelope.iterations) || envelope.iterations < 100_000 || envelope.iterations > 2_000_000 ||
+      typeof envelope.iterations !== 'number' || !Number.isInteger(envelope.iterations) || envelope.iterations < 100_000 || envelope.iterations > 2_000_000 ||
       typeof envelope.salt !== 'string' || typeof envelope.iv !== 'string' || typeof envelope.ciphertext !== 'string') {
     throw new Error('Format backup terenkripsi tidak valid atau tidak didukung.');
   }
