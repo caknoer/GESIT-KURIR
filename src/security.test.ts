@@ -41,4 +41,18 @@ describe('GESIT local authentication', () => {
     expect(await verifyLocalAuth(secured, 'password-aman-123', '123456')).toBe(false);
     expect(await verifyLocalAuth(secured, 'password-salah', code)).toBe(false);
   });
+
+  it('encrypts backup data and rejects wrong passwords or tampering', async () => {
+    const payload = { app: 'GESIT', data: { packages: [{ id: 'p1', recipient: 'Uji' }] } };
+    const encrypted = await encryptBackupPayload(payload, 'password-backup-aman');
+    expect(encrypted.ciphertext).not.toContain('Uji');
+    await expect(decryptBackupPayload(encrypted, 'password-salah')).rejects.toThrow();
+    expect(await decryptBackupPayload(encrypted, 'password-backup-aman')).toEqual(payload);
+    const tampered = { ...encrypted, ciphertext: encrypted.ciphertext.slice(0, -4) + 'AAAA' };
+    await expect(decryptBackupPayload(tampered, 'password-backup-aman')).rejects.toThrow();
+  });
+
+  it('rejects weak passwords for encrypted backups', async () => {
+    await expect(encryptBackupPayload({ data: [] }, 'short')).rejects.toThrow();
+  });
 });
