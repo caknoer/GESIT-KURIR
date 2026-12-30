@@ -1,12 +1,15 @@
 import Dexie, { type Table } from 'dexie';
-import type { AppSettings, DeliveryHistory, DeliveryPackage } from './types';
+import type { AppSettings, DeliveryHistory, DeliveryPackage, PackageStatus } from './types';
+
+export type RestoreMode = 'merge' | 'replace';
+export interface BackupSummary { packages: number; deliveryHistory: number; settings: number; }
 
 class GesitDatabase extends Dexie {
   packages!: Table<DeliveryPackage, string>;
   deliveryHistory!: Table<DeliveryHistory, string>;
   settings!: Table<AppSettings, string>;
-
   constructor() {
+    // Keep the legacy database name to preserve existing browser data.
     super('GESIT_LITE_DB');
     this.version(1).stores({
       packages: 'id, status, recipient, createdAt, updatedAt',
@@ -15,46 +18,65 @@ class GesitDatabase extends Dexie {
     });
   }
 }
-
 export const db = new GesitDatabase();
 
+const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+const date = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+const status = (v: unknown): v is PackageStatus => v === 'pending' || v === 'success' || v === 'failed';
+
+function validateBackup(payload: unknown) {
+  if (!record(payload) || payload.app !== 'GESIT' || payload.format !== 'gesit-local-backup' || payload.version !== 1) {
+    throw new Error('Format backup tidak dikenali atau versinya tidak didukung.');
+  }
+  if (!date(payload.exportedAt) || !record(payload.data)) throw new Error('Metadata atau struktur backup tidak valid.');
+  const { packages, deliveryHistory, settings } = payload.data;
+  if (!Array.isArray(packages) || !Array.isArray(deliveryHistory) || !Array.isArray(settings)) throw new Error('Struktur backup tidak lengkap.');
+  if (![...packages, ...deliveryHistory, ...settings].every(record)) throw new Error('Ada baris data backup yang tidak valid.');
+  const packageIds = new Set<string>(), historyIds = new Set<string>(), settingKeys = new Set<string>();
+  for (const p of packages as Record<string, unknown>[]) {
+    if (!text(p.id) || !text(p.recipient) || !text(p.address) || !status(p.status) || !date(p.createdAt) || !date(p.updatedAt)) throw new Error('Ada data paket yang tidak valid.');
+    if (packageIds.has(p.id)) throw new Error('ID paket duplikat: ' + p.id);
+    packageIds.add(p.id);
+    if (p.deliveredAt !== null && p.deliveredAt !== undefined && !date(p.deliveredAt)) throw new Error('Tanggal pengiriman tidak valid.');
+    for (const k of ['phone','trackingNumber','village','hamlet','notes','photoDataUrl']) if (p[k] !== undefined && typeof p[k] !== 'string') throw new Error('Kolom paket ' + k + ' tidak valid.');
+    for (const k of ['latitude','longitude']) if (p[k] !== undefined && (typeof p[k] !== 'number' || !Number.isFinite(p[k]))) throw new Error('Koordinat paket tidak valid.');
+    if (typeof p.latitude === 'number' && (p.latitude < -90 || p.latitude > 90)) throw new Error('Latitude di luar batas.');
+    if (typeof p.longitude === 'number' && (p.longitude < -180 || p.longitude > 180)) throw new Error('Longitude di luar batas.');
+  }
+  for (const h of deliveryHistory as Record<string, unknown>[]) {
+    if (!text(h.id) || !text(h.packageId) || !status(h.status) || !date(h.changedAt)) throw new Error('Ada riwayat pengiriman yang tidak valid.');
+    if (historyIds.has(h.id)) throw new Error('ID riwayat duplikat: ' + h.id);
+    historyIds.add(h.id);
+    if (!packageIds.has(h.packageId)) throw new Error('Riwayat merujuk paket yang tidak ada: ' + h.packageId);
+  }
+  for (const s of settings as Record<string, unknown>[]) {
+    if (!text(s.key) || typeof s.value !== 'string') throw new Error('Ada pengaturan aplikasi yang tidak valid.');
+    if (settingKeys.has(s.key)) throw new Error('Pengaturan duplikat: ' + s.key);
+    settingKeys.add(s.key);
+  }
+  return { packages: packages as DeliveryPackage[], deliveryHistory: deliveryHistory as DeliveryHistory[], settings: settings as AppSettings[] };
+}
+
 export async function exportDatabase() {
-  const [packages, deliveryHistory, settings] = await Promise.all([
-    db.packages.toArray(),
-    db.deliveryHistory.toArray(),
-    db.settings.toArray()
-  ]);
+  const [packages, deliveryHistory, settings] = await Promise.all([db.packages.toArray(), db.deliveryHistory.toArray(), db.settings.toArray()]);
   return {
-    app: 'GESIT',
-    format: 'gesit-local-backup',
-    version: 1,
-    exportedAt: new Date().toISOString(),
+    app: 'GESIT', format: 'gesit-local-backup', version: 1, schemaVersion: 1,
+    backupId: crypto.randomUUID(), exportedAt: new Date().toISOString(),
     data: { packages, deliveryHistory, settings }
   } as const;
 }
-
-export async function importDatabase(payload: unknown) {
-  if (!payload || typeof payload !== 'object') throw new Error('File backup tidak valid.');
-  const backup = payload as Record<string, unknown>;
-  if (backup.app !== 'GESIT' || backup.format !== 'gesit-local-backup' || backup.version !== 1) {
-    throw new Error('Format backup tidak dikenali atau versinya tidak didukung.');
-  }
-  const data = backup.data as Record<string, unknown> | undefined;
-  if (!data || !Array.isArray(data.packages) || !Array.isArray(data.deliveryHistory) || !Array.isArray(data.settings)) {
-    throw new Error('Struktur data backup tidak lengkap.');
-  }
-  const packages = data.packages as DeliveryPackage[];
-  const history = data.deliveryHistory as DeliveryHistory[];
-  const settings = data.settings as AppSettings[];
-  for (const item of packages) {
-    if (!item.id || !item.recipient || !item.address || !['pending', 'success', 'failed'].includes(item.status)) {
-      throw new Error('Ada data paket yang tidak valid. Tidak ada data yang diimpor.');
-    }
-  }
+export function inspectBackup(payload: unknown): BackupSummary {
+  const data = validateBackup(payload);
+  return { packages: data.packages.length, deliveryHistory: data.deliveryHistory.length, settings: data.settings.length };
+}
+export async function importDatabase(payload: unknown, mode: RestoreMode = 'merge'): Promise<BackupSummary> {
+  const data = validateBackup(payload);
   await db.transaction('rw', db.packages, db.deliveryHistory, db.settings, async () => {
-    await db.packages.bulkPut(packages);
-    await db.deliveryHistory.bulkPut(history);
-    await db.settings.bulkPut(settings);
+    if (mode === 'replace') await Promise.all([db.packages.clear(), db.deliveryHistory.clear(), db.settings.clear()]);
+    await db.packages.bulkPut(data.packages);
+    await db.deliveryHistory.bulkPut(data.deliveryHistory);
+    await db.settings.bulkPut(data.settings);
   });
-  return packages.length;
+  return { packages: data.packages.length, deliveryHistory: data.deliveryHistory.length, settings: data.settings.length };
 }
