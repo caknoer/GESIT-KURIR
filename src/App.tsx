@@ -355,7 +355,7 @@ function App() {
             </div>
             <div className="flex items-center gap-2 shrink-0"><button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Aktifkan mode malam' : 'Aktifkan mode siang'} className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">{theme === 'light' ? <Moon size={19}/> : <Sun size={19}/>}</button><div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div></div>
           </div>
-          <div className="mt-5 text-xs sm:text-sm text-slate-300 capitalize">{today} <span className="text-slate-500">· Data contoh lokal</span></div>
+          <div className="mt-5 text-xs sm:text-sm text-slate-300 capitalize">{today} <span className="text-slate-500">· Data tersimpan di perangkat ini</span></div>
           <h1 className="text-xl font-bold mt-2">Siap mengantar paket?</h1>
           <p className="text-sm text-slate-400 mt-1">Catat, antar, tandai selesai. Tidak perlu internet.</p>
           <div className="grid grid-cols-3 gap-2 mt-4">
@@ -445,12 +445,12 @@ function App() {
 
         <section className="panel mt-5 sm:mt-6 p-3 sm:p-4">
           <div className="flex items-center gap-2 font-bold"><Archive size={18} className="text-blue-600"/> Pindahkan / pulihkan data</div>
-          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT Lite. Foto rumah, koordinat GPS, desa, dan dusun ikut dipulihkan jika tersedia di backup.</p>
+          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT. Foto rumah, koordinat GPS, desa, dan dusun ikut dipulihkan jika tersedia di backup.</p>
           <button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> Impor backup JSON</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
         </section>
-        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT Lite v1.2 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
+        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT PWA v1.2.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
       </main>
 
       {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowForm(false)}>
