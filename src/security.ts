@@ -47,7 +47,7 @@ function decodeBase32(input: string) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = 0, value = 0;
   const output: number[] = [];
-  for (const char of input.replace(/=|\\s/g, '').toUpperCase()) {
+  for (const char of input.replace(/=|\s/g, '').toUpperCase()) {
     const index = alphabet.indexOf(char);
     if (index < 0) throw new Error('Secret authenticator tidak valid.');
     value = (value << 5) | index;
@@ -76,7 +76,7 @@ export async function createTotpCode(secret: string, timestamp = Date.now()) {
 }
 
 export async function verifyTotpCode(secret: string, code: string, timestamp = Date.now()) {
-  if (!/^\\d{6}$/.test(code)) return false;
+  if (!/^\d{6}$/.test(code)) return false;
   for (const drift of [-30_000, 0, 30_000]) {
     if (await createTotpCode(secret, timestamp + drift) === code) return true;
   }
