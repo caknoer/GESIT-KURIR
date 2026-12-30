@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addTotpToAuth, createLocalAuth, createTotpCode, generateTotpSecret,
-  verifyLocalAuth, verifyTotpCode
+  verifyLocalAuth, verifyTotpCode, encryptBackupPayload, decryptBackupPayload
 } from './security';
 
 describe('GESIT local authentication', () => {
