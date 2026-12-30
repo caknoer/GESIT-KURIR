@@ -68,8 +68,10 @@ Fitur di bawah ini merujuk pada implementasi aplikasi saat ini. Rencana pengemba
 - Mengelompokkan titik GPS berdasarkan dusun.
 - Menampilkan jumlah penerima di wilayah terpilih dan jumlah yang sudah memiliki koordinat.
 - Menandai penerima yang belum memiliki koordinat agar bisa dilengkapi sebelum berangkat.
+- Mengurutkan titik penerima berdasarkan jarak garis lurus dari lokasi GPS saat ini, dengan opsi reset ke urutan desa/dusun.
+- Membuka navigasi satu per satu menuju koordinat penerima melalui Google Maps.
 
-Pengelompokan membantu persiapan wilayah, tetapi belum menghitung rute tercepat atau mengurutkan perjalanan secara otomatis. Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
+Pengurutan berdasarkan GPS menggunakan perkiraan jarak garis lurus secara berulang (nearest-neighbor), bukan jarak jalan, kondisi lalu lintas, atau optimasi rute tercepat. Periksa urutan dan navigasi Google Maps sebelum berangkat. Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
 
 ### 4. Berita
 
