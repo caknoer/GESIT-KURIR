@@ -62,7 +62,9 @@ function validateBackup(payload: unknown) {
 }
 
 export async function exportDatabase() {
-  const [packages, deliveryHistory, settings] = await Promise.all([db.packages.toArray(), db.deliveryHistory.toArray(), db.settings.toArray()]);
+  const [packages, deliveryHistory, allSettings] = await Promise.all([db.packages.toArray(), db.deliveryHistory.toArray(), db.settings.toArray()]);
+  // Authentication and lockout metadata must never be exported into portable backup files.
+  const settings = allSettings.filter(item => item.key !== 'local_auth_v1' && item.key !== 'local_auth_lockout_v1');
   return {
     app: 'GESIT', format: 'gesit-local-backup', version: 1, schemaVersion: 1,
     backupId: crypto.randomUUID(), exportedAt: new Date().toISOString(),
@@ -77,10 +79,19 @@ export async function importDatabase(payload: unknown, mode: RestoreMode = 'merg
   if (mode !== 'merge' && mode !== 'replace') throw new Error('Mode pemulihan tidak valid.');
   const data = validateBackup(payload);
   await db.transaction('rw', db.packages, db.deliveryHistory, db.settings, async () => {
-    if (mode === 'replace') await Promise.all([db.packages.clear(), db.deliveryHistory.clear(), db.settings.clear()]);
+    const protectedSettings = (await db.settings.toArray()).filter(item =>
+      item.key === 'local_auth_v1' || item.key === 'local_auth_lockout_v1'
+    );
+    const portableSettings = data.settings.filter(item =>
+      item.key !== 'local_auth_v1' && item.key !== 'local_auth_lockout_v1'
+    );
+    if (mode === 'replace') {
+      await Promise.all([db.packages.clear(), db.deliveryHistory.clear(), db.settings.clear()]);
+      await db.settings.bulkPut(protectedSettings);
+    }
     await db.packages.bulkPut(data.packages);
     await db.deliveryHistory.bulkPut(data.deliveryHistory);
-    await db.settings.bulkPut(data.settings);
+    await db.settings.bulkPut(portableSettings);
   });
   return { packages: data.packages.length, deliveryHistory: data.deliveryHistory.length, settings: data.settings.length };
 }
