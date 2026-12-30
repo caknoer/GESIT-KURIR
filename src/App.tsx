@@ -57,7 +57,12 @@ function App() {
   const [notes, setNotes] = useState('');
   const [village, setVillage] = useState('');
   const [hamlet, setHamlet] = useState('');
-  const [groupBy, setGroupBy] = useState<'village' | 'hamlet'>('village');
+  const [groupBy, setGroupBy] = useState<'village' | 'hamlet' | 'date'>('village');
+  const [villageFilter, setVillageFilter] = useState('all');
+  const [hamletFilter, setHamletFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('');
+  const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
+  const [morePanel, setMorePanel] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [themeReady, setThemeReady] = useState(false);
   const [photo, setPhoto] = useState('');
@@ -95,28 +100,35 @@ function App() {
     failed: packages.filter(p => p.status === 'failed').length
   }), [packages]);
 
+  const villageOptions = useMemo(() => [...new Set(packages.map(p => p.village.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')), [packages]);
+  const hamletOptions = useMemo(() => [...new Set(packages.filter(p => villageFilter === 'all' || p.village.trim() === villageFilter).map(p => p.hamlet.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')), [packages, villageFilter]);
   const visible = useMemo(() => packages.filter(p => {
     const matchesFilter = filter === 'all' || p.status === filter;
+    const matchesVillage = villageFilter === 'all' || p.village.trim() === villageFilter;
+    const matchesHamlet = hamletFilter === 'all' || p.hamlet.trim() === hamletFilter;
+    const createdDate = new Date(p.createdAt);
+    const dateKey = [createdDate.getFullYear(), String(createdDate.getMonth() + 1).padStart(2, '0'), String(createdDate.getDate()).padStart(2, '0')].join('-');
+    const matchesDate = !dateFilter || dateKey === dateFilter;
     const q = search.trim().toLocaleLowerCase('id-ID');
     const matchesSearch = !q || [p.recipient, p.phone, p.trackingNumber || '', p.address, p.village || '', p.hamlet || '', p.notes].some(v => v.toLocaleLowerCase('id-ID').includes(q));
-    return matchesFilter && matchesSearch;
-  }), [packages, filter, search]);
+    return matchesFilter && matchesVillage && matchesHamlet && matchesDate && matchesSearch;
+  }), [packages, filter, search, villageFilter, hamletFilter, dateFilter]);
 
   const groupedVisible = useMemo(() => {
     const groups = new Map<string, DeliveryPackage[]>();
+    const byDate = (item: DeliveryPackage) => new Date(item.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
     const sorted = [...visible].sort((a, b) => {
-      const areaA = (groupBy === 'village' ? a.village : `${a.village || 'Desa belum diisi'} / ${a.hamlet || 'Dusun belum diisi'}`) || 'Wilayah belum diisi';
-      const areaB = (groupBy === 'village' ? b.village : `${b.village || 'Desa belum diisi'} / ${b.hamlet || 'Dusun belum diisi'}`) || 'Wilayah belum diisi';
-      return areaA.localeCompare(areaB, 'id') || a.recipient.localeCompare(b.recipient, 'id');
+      if (groupBy === 'date') return dateSort === 'newest' ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt);
+      const areaA = groupBy === 'village' ? (a.village?.trim() || 'Desa belum diisi') : `${a.village || 'Desa belum diisi'} / ${a.hamlet || 'Dusun belum diisi'}`;
+      const areaB = groupBy === 'village' ? (b.village?.trim() || 'Desa belum diisi') : `${b.village || 'Desa belum diisi'} / ${b.hamlet || 'Dusun belum diisi'}`;
+      return areaA.localeCompare(areaB, 'id') || (dateSort === 'newest' ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt));
     });
     for (const item of sorted) {
-      const key = groupBy === 'village'
-        ? (item.village?.trim() || 'Desa belum diisi')
-        : `${item.village?.trim() || 'Desa belum diisi'} / ${item.hamlet?.trim() || 'Dusun belum diisi'}`;
+      const key = groupBy === 'village' ? (item.village?.trim() || 'Desa belum diisi') : groupBy === 'hamlet' ? `${item.village?.trim() || 'Desa belum diisi'} / ${item.hamlet?.trim() || 'Dusun belum diisi'}` : byDate(item);
       groups.set(key, [...(groups.get(key) || []), item]);
     }
     return [...groups.entries()];
-  }, [visible, groupBy]);
+  }, [visible, groupBy, dateSort]);
 
   function whatsappUrl(phoneNumber: string) {
     let digits = phoneNumber.replace(/\D/g, '');
@@ -420,7 +432,16 @@ function App() {
             <h2 className="font-extrabold text-lg">Daftar paket</h2>
             <span className="text-xs text-slate-500 shrink-0">{visible.length} paket</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 mb-3"><label className="text-xs font-semibold text-slate-500 flex items-center gap-1"><Layers size={14}/> Kelompokkan:</label><select value={groupBy} onChange={e => setGroupBy(e.target.value as 'village' | 'hamlet')} className="field !w-auto !py-2 text-xs"><option value="village">Per desa</option><option value="hamlet">Per dusun</option></select></div>
+          <div className="panel p-3 mb-3 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Layers size={14}/> Filter & pengurutan</div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] font-semibold text-slate-500">Desa<select value={villageFilter} onChange={e => { setVillageFilter(e.target.value); setHamletFilter('all'); }} className="field mt-1 text-xs"><option value="all">Semua desa</option>{villageOptions.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+              <label className="text-[11px] font-semibold text-slate-500">Dusun<select value={hamletFilter} onChange={e => setHamletFilter(e.target.value)} className="field mt-1 text-xs"><option value="all">Semua dusun</option>{hamletOptions.map(h => <option key={h} value={h}>{h}</option>)}</select></label>
+              <label className="text-[11px] font-semibold text-slate-500">Tanggal paket<input type="date" value={dateFilter} onChange={e => setDateFilter(e.target.value)} className="field mt-1 text-xs"/></label>
+              <label className="text-[11px] font-semibold text-slate-500">Kelompokkan<select value={groupBy} onChange={e => setGroupBy(e.target.value as 'village' | 'hamlet' | 'date')} className="field mt-1 text-xs"><option value="village">Per desa</option><option value="hamlet">Per dusun</option><option value="date">Per tanggal</option></select></label>
+            </div>
+            <div className="flex items-center justify-between gap-2"><label className="text-[11px] font-semibold text-slate-500 flex items-center gap-2">Urut tanggal<select value={dateSort} onChange={e => setDateSort(e.target.value as 'newest' | 'oldest')} className="field !w-auto !py-2 text-xs"><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select></label><button type="button" onClick={() => { setVillageFilter('all'); setHamletFilter('all'); setDateFilter(''); setDateSort('newest'); setGroupBy('village'); }} className="text-xs font-bold text-blue-600 px-2 py-2">Reset filter</button></div>
+          </div>
           <div className="relative mb-3">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
             <input className="field pl-10" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari nama, nomor, atau alamat..."/>
@@ -495,48 +516,25 @@ function App() {
             </div>
             <p className="text-sm text-slate-200 mt-4 leading-relaxed">Kerjanya Gesit, Hidup Nggak Makin Sulit.</p>
           </section>
-          <section className="panel mt-3 p-4">
-            <div className="font-bold flex items-center gap-2"><MoreHorizontal size={18}/> Preferensi aplikasi</div>
-            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="more-action w-full mt-3"><span className="more-action-icon">{theme === 'light' ? <Moon size={18}/> : <Sun size={18}/>}</span><span className="flex-1 text-left"><span className="block text-sm font-bold">Tampilan {theme === 'light' ? 'terang' : 'gelap'}</span><span className="block text-xs text-slate-500 mt-0.5">Ganti tema sesuai kondisi kerja</span></span><span className="text-xs font-bold text-blue-600">{theme === 'light' ? 'Gelap' : 'Terang'}</span></button>
+          <section className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setMorePanel(morePanel === 'theme' ? null : 'theme')} className="panel p-3 text-left flex items-center gap-3 min-h-[72px]"><span className="more-action-icon">{theme === 'light' ? <Moon size={18}/> : <Sun size={18}/>}</span><span><span className="block text-sm font-bold">Tampilan</span><span className="block text-[11px] text-slate-500 mt-0.5">Mode terang / gelap</span></span></button>
+            <button type="button" onClick={() => setMorePanel(morePanel === 'backup' ? null : 'backup')} className="panel p-3 text-left flex items-center gap-3 min-h-[72px]"><span className="more-action-icon"><Archive size={18}/></span><span><span className="block text-sm font-bold">Backup data</span><span className="block text-[11px] text-slate-500 mt-0.5">Simpan / pulihkan</span></span></button>
+            <button type="button" onClick={() => setMorePanel(morePanel === 'identity' ? null : 'identity')} className="panel p-3 text-left flex items-center gap-3 min-h-[72px]"><span className="more-action-icon"><Layers size={18}/></span><span><span className="block text-sm font-bold">Tentang GESIT</span><span className="block text-[11px] text-slate-500 mt-0.5">Identitas aplikasi</span></span></button>
+            <button type="button" onClick={() => setMorePanel(morePanel === 'creator' ? null : 'creator')} className="panel p-3 text-left flex items-center gap-3 min-h-[72px]"><span className="more-action-icon"><Users size={18}/></span><span><span className="block text-sm font-bold">Pembuat</span><span className="block text-[11px] text-slate-500 mt-0.5">Profil pengembang</span></span></button>
+            <button type="button" onClick={() => setMorePanel(morePanel === 'features' ? null : 'features')} className="panel p-3 text-left flex items-center gap-3 min-h-[72px]"><span className="more-action-icon"><Package size={18}/></span><span><span className="block text-sm font-bold">Fitur aplikasi</span><span className="block text-[11px] text-slate-500 mt-0.5">Yang tersedia & belum</span></span></button>
+            <button type="button" onClick={() => setMorePanel(morePanel === 'privacy' ? null : 'privacy')} className="panel p-3 text-left flex items-center gap-3 min-h-[72px]"><span className="more-action-icon"><CheckCircle2 size={18}/></span><span><span className="block text-sm font-bold">Privasi data</span><span className="block text-[11px] text-slate-500 mt-0.5">Penyimpanan lokal</span></span></button>
           </section>
-          <section className="panel mt-3 p-4">
-            <div className="font-bold flex items-center gap-2"><Archive size={18} className="text-blue-600"/> Backup & pemulihan data</div>
-            <p className="text-xs text-slate-500 mt-1">Pindahkan data ke perangkat lain atau pulihkan cadangan yang pernah dibuat.</p>
-            <button onClick={() => void downloadBackup()} disabled={busy} className="more-action w-full mt-3"><span className="more-action-icon"><ArrowDownToLine size={18}/></span><span className="flex-1 text-left"><span className="block text-sm font-bold">Buat backup</span><span className="block text-xs text-slate-500 mt-0.5">Simpan paket, riwayat, foto, dan titik GPS</span></span></button>
-            <div className="mt-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 p-3">
-              <label className="block text-xs font-semibold text-slate-600">Mode pemulihan
-                <select value={restoreMode} onChange={e => setRestoreMode(e.target.value as RestoreMode)} disabled={busy} className="field mt-1.5">
-                  <option value="merge">Gabungkan data (Merge)</option><option value="replace">Ganti seluruh data (Replace)</option>
-                </select>
-              </label>
-              <p className="text-[11px] text-amber-700 mt-2">{restoreMode === 'replace' ? 'Seluruh data lokal akan diganti setelah konfirmasi.' : 'Data dengan ID sama diperbarui; data lokal lain tetap dipertahankan.'}</p>
-              <button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> {busy ? 'Memproses...' : 'Pilih file & pulihkan backup'}</button>
-              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-3">Data saat ini hanya tersimpan di browser/perangkat ini, belum tersinkron ke cloud.</p>
-          </section>
-          <section className="panel mt-3 p-4">
-            <div className="font-bold flex items-center gap-2"><Layers size={18}/> Informasi GESIT</div>
-            {[
-              {id:'identity',title:'Tentang aplikasi',icon:'info'},
-              {id:'creator',title:'Pembuat aplikasi',icon:'user'},
-              {id:'features',title:'Fitur dan batasan',icon:'layers'},
-              {id:'privacy',title:'Privasi dan penyimpanan',icon:'shield'}
-            ].map(item => <div key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-700">
-              <button type="button" onClick={() => setAboutSection(aboutSection === item.id ? null : item.id)} aria-expanded={aboutSection === item.id} className="w-full min-h-12 flex items-center justify-between gap-3 text-left">
-                <span className="text-sm font-semibold">{item.title}</span><span className="text-slate-400 text-lg">{aboutSection === item.id ? '−' : '+'}</span>
-              </button>
-              {aboutSection === item.id && <div className="pb-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                {item.id === 'identity' && <p>GESIT adalah aplikasi pendamping kerja kurir untuk mencatat paket, mengelola status pengantaran, menyimpan titik lokasi, dan membuat cadangan data. Nama GESIT merupakan singkatan dari “Gaya Elit, Kerja Sulit”.</p>}
-                {item.id === 'creator' && <div><p className="font-bold text-sm text-slate-800 dark:text-slate-100">Cak Noer D.</p><p>Pengembang dan perancang GESIT.</p><p className="mt-1">Pamekasan, Madura, Jawa Timur.</p><p className="mt-2">Dibangun dari kebutuhan lapangan kurir, dengan tujuan membuat pekerjaan harian lebih tertata dan data penerima lebih mudah dikelola.</p></div>}
-                {item.id === 'features' && <ul className="list-disc pl-4 space-y-1"><li>Pencatatan paket, pencarian, filter, dan status pengiriman.</li><li>Scan barcode/QR dan OCR label sebagai bantuan input. Hasil OCR wajib diperiksa manual.</li><li>Penyimpanan GPS, tautan navigasi Google Maps, kontak WhatsApp/telepon.</li><li>Backup dan pemulihan data lokal.</li><li>Peta interaktif, optimasi rute otomatis, akun, dan sinkronisasi cloud belum tersedia.</li></ul>}
-                {item.id === 'privacy' && <p>Data paket, nomor telepon, alamat, foto, dan koordinat disimpan di penyimpanan lokal browser pada perangkat ini. Data tidak dikirim ke server GESIT dan belum tersinkron otomatis. Siapa pun yang memiliki akses ke perangkat/browser dapat berpotensi melihat data tersebut. Buat backup dan jaga keamanan perangkat.</p>}
-              </div>}
-            </div>)}
-            <div className="pt-3 mt-2 text-center text-[11px] text-slate-400 border-t border-slate-100 dark:border-slate-700">GESIT PWA v1.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</div>
-          </section>
+          {morePanel && <section className="panel mt-3 p-4">
+            <div className="flex items-center justify-between gap-3 mb-3"><h3 className="font-bold text-sm">{({theme:'Preferensi tampilan',backup:'Backup & pemulihan',identity:'Tentang aplikasi',creator:'Pembuat aplikasi',features:'Fitur dan batasan',privacy:'Privasi dan penyimpanan'} as Record<string,string>)[morePanel]}</h3><button type="button" onClick={() => setMorePanel(null)} className="text-xs font-bold text-slate-500 px-2 py-1">Tutup</button></div>
+            {morePanel === 'theme' && <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="more-action w-full"><span className="more-action-icon">{theme === 'light' ? <Moon size={18}/> : <Sun size={18}/>}</span><span className="flex-1 text-left"><span className="block text-sm font-bold">Aktifkan mode {theme === 'light' ? 'gelap' : 'terang'}</span><span className="block text-xs text-slate-500 mt-0.5">Tema saat ini: {theme === 'light' ? 'Terang' : 'Gelap'}</span></span></button>}
+            {morePanel === 'backup' && <><p className="text-xs text-slate-500">Pindahkan data ke perangkat lain atau pulihkan cadangan yang pernah dibuat.</p><button onClick={() => void downloadBackup()} disabled={busy} className="more-action w-full mt-3"><span className="more-action-icon"><ArrowDownToLine size={18}/></span><span className="flex-1 text-left"><span className="block text-sm font-bold">{busy ? 'Memproses...' : 'Buat backup'}</span><span className="block text-xs text-slate-500 mt-0.5">Simpan paket, riwayat, foto, dan titik GPS</span></span></button><div className="mt-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 p-3"><label className="block text-xs font-semibold text-slate-600">Mode pemulihan<select value={restoreMode} onChange={e => setRestoreMode(e.target.value as RestoreMode)} disabled={busy} className="field mt-1.5"><option value="merge">Gabungkan data (Merge)</option><option value="replace">Ganti seluruh data (Replace)</option></select></label><p className="text-[11px] text-amber-700 mt-2">{restoreMode === 'replace' ? 'Seluruh data lokal akan diganti setelah konfirmasi.' : 'Data dengan ID sama diperbarui; data lokal lain tetap dipertahankan.'}</p><button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> Pilih file & pulihkan backup</button><input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/></div><p className="text-[11px] text-slate-400 mt-3">Data saat ini hanya tersimpan di browser/perangkat ini, belum tersinkron ke cloud.</p></>}
+            {morePanel === 'identity' && <><p className="text-sm text-slate-600 dark:text-slate-300">GESIT adalah aplikasi pendamping kerja kurir untuk mencatat paket, mengelola status pengantaran, menyimpan titik lokasi, dan membuat cadangan data. Nama GESIT merupakan singkatan dari “Gaya Elit, Kerja Sulit”.</p><div className="pt-3 mt-3 text-center text-[11px] text-slate-400 border-t border-slate-100 dark:border-slate-700">GESIT PWA v1.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</div></>}
+            {morePanel === 'creator' && <div className="text-sm text-slate-600 dark:text-slate-300"><p className="font-bold text-slate-800 dark:text-slate-100">Cak Noer D.</p><p>Pengembang dan perancang GESIT.</p><p className="mt-1">Pamekasan, Madura, Jawa Timur.</p><p className="mt-2">Dibangun dari kebutuhan lapangan kurir, dengan tujuan membuat pekerjaan harian lebih tertata dan data penerima lebih mudah dikelola.</p></div>}
+            {morePanel === 'features' && <ul className="list-disc pl-4 text-xs text-slate-600 dark:text-slate-300 space-y-1"><li>Pencatatan paket, pencarian, filter wilayah/tanggal, dan status pengiriman.</li><li>Scan barcode/QR dan OCR label sebagai bantuan input. Hasil OCR wajib diperiksa manual.</li><li>Penyimpanan GPS, tautan navigasi Google Maps, kontak WhatsApp/telepon.</li><li>Backup dan pemulihan data lokal.</li><li>Peta interaktif, optimasi rute otomatis, akun, dan sinkronisasi cloud belum tersedia.</li></ul>}
+            {morePanel === 'privacy' && <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Data paket, nomor telepon, alamat, foto, dan koordinat disimpan di penyimpanan lokal browser pada perangkat ini. Data tidak dikirim ke server GESIT dan belum tersinkron otomatis. Siapa pun yang memiliki akses ke perangkat/browser dapat berpotensi melihat data tersebut. Buat backup dan jaga keamanan perangkat.</p>}
+          </section>}
         </>}
-      </main>
+</main>
 
 
       <nav aria-label="Navigasi utama" className="gesit-bottom-nav fixed z-40 bottom-0 left-0 right-0 px-3 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
