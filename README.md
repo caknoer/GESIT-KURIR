@@ -1,17 +1,41 @@
-# GESIT Lite
+# GESIT PWA
 
-Aplikasi PWA sederhana untuk pencatatan pengiriman paket kurir. Dibangun dengan React, TypeScript, Vite, Tailwind CSS, dan Dexie (IndexedDB).
+**Gaya Elit, Kerja Sulit**  
+**Kerjanya Gesit, Hidup Nggak Makin Sulit.**
 
-## Fitur v1
+GESIT PWA adalah aplikasi pendamping kerja kurir berbasis web yang dapat dipasang (Progressive Web App). Proyek ini menggunakan React, TypeScript, Vite, Tailwind CSS, dan Dexie (IndexedDB).
 
-- Tambah paket: nama penerima, nomor HP, alamat, dan catatan.
-- Daftar paket dengan pencarian dan filter status.
-- Status pengiriman: Belum diantar, Berhasil, dan Gagal.
-- Statistik paket.
-- Database lokal menggunakan IndexedDB.
-- Backup dan restore JSON dengan format stabil `gesit-local-backup` versi 1.
-- PWA installable dan dukungan offline setelah aplikasi pertama kali dimuat.
-- Riwayat perubahan status.
+## Status proyek
+
+Versi proyek saat ini: **1.2.0**
+
+Repositori ini merupakan fondasi PWA GESIT yang sedang dikembangkan. Jangan menganggap seluruh rancangan fitur GESIT sudah tersedia. Fitur yang belum tercantum sebagai tersedia masih masuk tahap pengembangan.
+
+## Fitur yang tersedia pada kode saat ini
+
+- Menambahkan data paket: penerima, nomor HP, resi, alamat, desa, dusun, dan catatan.
+- Pencarian paket berdasarkan penerima, nomor HP, resi, alamat, desa, dusun, dan catatan.
+- Filter status dan pengelompokan daftar berdasarkan desa atau dusun.
+- Status paket: belum diantar, berhasil, dan gagal.
+- Riwayat perubahan status pengiriman.
+- Scan barcode/QR melalui BarcodeDetector browser yang mendukung.
+- OCR label melalui Tesseract.js (mesin OCR dimuat dari CDN, sehingga pemuatan awal memerlukan internet).
+- Menyimpan koordinat GPS paket dan membuka navigasi Google Maps.
+- Foto rumah dengan kompresi gambar.
+- Mode terang dan gelap.
+- Backup dan restore data JSON.
+- Penyimpanan lokal menggunakan IndexedDB.
+- PWA installable dan cache aset untuk penggunaan offline setelah aplikasi dimuat.
+
+## Teknologi
+
+- React 18
+- TypeScript
+- Vite 6
+- Tailwind CSS 3
+- Dexie 4 / IndexedDB
+- vite-plugin-pwa
+- GitHub Actions dan GitHub Pages
 
 ## Menjalankan secara lokal
 
@@ -29,29 +53,45 @@ npm run build
 npm run preview
 ```
 
-## Deploy
+## Deploy ke GitHub Pages
 
-Workflow GitHub Actions `.github/workflows/deploy-pages.yml` men-deploy branch `main` ke GitHub Pages. Aktifkan **Settings → Pages → Build and deployment → Source: GitHub Actions** jika belum aktif.
+Workflow GitHub Actions `.github/workflows/deploy-pages.yml` membangun dan men-deploy branch `main` ke GitHub Pages.
 
-URL setelah deployment:
-`https://caknoer.github.io/GESIT-LITE/`
+Pastikan pengaturan repository:
+**Settings → Pages → Build and deployment → Source: GitHub Actions**
 
-## Database dan migrasi ke APK
+Alamat deployment:
+https://caknoer.github.io/GESIT-KURIR/
 
-Database aktif disimpan di IndexedDB dengan nama `GESIT_LITE_DB`. Backup menggunakan JSON dengan struktur:
+Konfigurasi Vite dan PWA sudah menggunakan base path `/GESIT-KURIR/`.
 
-- `app`: GESIT
-- `format`: gesit-local-backup
-- `version`: 1
+## Penyimpanan dan kompatibilitas data
+
+Data aplikasi disimpan secara lokal di browser/perangkat. Data tidak otomatis tersinkron ke cloud atau perangkat lain.
+
+**Penting:** nama database IndexedDB saat ini tetap `GESIT_LITE_DB` untuk menjaga kompatibilitas dengan data yang mungkin sudah tersimpan dari versi sebelumnya. Jangan mengganti nama database atau menghapus object store tanpa membuat strategi migrasi data terlebih dahulu.
+
+Format backup saat ini:
+
+- `app`: `GESIT`
+- `format`: `gesit-local-backup`
+- `version`: `1`
 - `data.packages`
 - `data.deliveryHistory`
 - `data.settings`
 
-Versi APK Kotlin mendatang harus menyediakan importer untuk format tersebut. Impor saat ini menggabungkan berdasarkan ID: data dengan ID sama diperbarui, sedangkan data lain tetap dipertahankan.
+Backup JSON ini disiapkan sebagai jembatan migrasi ke versi Android Native Kotlin + Jetpack Compose di masa mendatang. Aplikasi native harus memiliki importer yang memvalidasi format dan mempertahankan ID serta relasi data.
 
-## Catatan penting
+## Catatan penggunaan
 
-- Data tersimpan pada browser/perangkat yang digunakan, bukan di cloud.
-- Instal aplikasi dan buka setidaknya sekali saat online agar aset tersimpan untuk penggunaan offline.
-- Backup rutin sebelum membersihkan data browser, mengganti perangkat, atau menghapus aplikasi.
-- Jangan mengandalkan satu salinan database lokal sebagai satu-satunya arsip data operasional.
+- Berikan izin kamera untuk scan barcode dan mengambil foto.
+- Berikan izin lokasi untuk merekam koordinat rumah penerima.
+- OCR membutuhkan koneksi saat library Tesseract.js pertama kali dimuat dari CDN.
+- Data lokal dapat hilang jika data situs/browser dihapus atau perangkat rusak. Buat backup secara berkala.
+- Backup yang berisi foto dapat berukuran besar. Simpan salinannya di tempat aman.
+
+## Arah pengembangan
+
+Pengembangan berikutnya mencakup audit dan penyelarasan fitur dengan rancangan GESIT, pemisahan modul, peningkatan Smart Address Memory, peta interaktif, pengelolaan kontak, serta persiapan standar data bersama untuk GESIT Android Native.
+
+GESIT PWA dan GESIT Android Native merupakan target platform berbeda. PWA tetap dipertahankan, sementara versi native nantinya dibangun dengan Kotlin dan Jetpack Compose tanpa mengorbankan kompatibilitas backup.
