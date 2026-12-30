@@ -353,3 +353,55 @@ button:focus-visible, a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   button, .action-button, .more-action, .home-shortcut { transition:none !important; }
 }
+
+
+/* Madura news, prayer countdown and personal wishlist */
+.prayer-header-button { gap:6px; min-width:76px; padding:0 10px; }
+.prayer-countdown { font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+.prayer-header-link { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; color:#c5e5ff; }
+.prayer-countdown-card {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  border-radius:16px; padding:13px 15px; color:white;
+  background:linear-gradient(125deg,#12366c,#2563eb);
+}
+.prayer-countdown-card strong { font-size:24px; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+.prayer-time-item { min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; border-radius:11px; padding:9px 2px; background:rgba(148,163,184,.12); }
+.prayer-time-item span { font-size:9px; opacity:.65; }
+.prayer-time-item b { font-size:11px; font-variant-numeric:tabular-nums; }
+.news-feature-card {
+  border-radius:19px; border:1px solid rgba(148,163,184,.22);
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(235,243,255,.9));
+  box-shadow:0 12px 28px rgba(30,53,88,.09);
+}
+.news-feature-image { width:100%; height:170px; object-fit:cover; background:#dbeafe; }
+.news-source-label {
+  display:inline-flex; align-items:center; width:max-content; max-width:100%;
+  border-radius:999px; padding:4px 8px; color:#1d4ed8;
+  background:rgba(59,130,246,.1); font-size:9px; line-height:1.2; font-weight:900;
+}
+.news-headline-row { width:100%; display:flex; align-items:center; gap:10px; padding:12px; text-align:left; }
+.news-number { width:25px; height:25px; flex:0 0 25px; display:grid; place-items:center; border-radius:9px; color:#2456e8; background:#e8efff; font-size:11px; font-weight:900; }
+.news-list-item { display:block; border-radius:17px; }
+.news-list-image { width:100%; height:145px; object-fit:cover; border-radius:12px; margin-bottom:10px; background:#dbeafe; }
+.news-article-image { width:100%; max-height:230px; object-fit:cover; border-radius:14px; background:#dbeafe; }
+.news-back-button { display:inline-flex; align-items:center; gap:6px; padding:8px 10px; border-radius:11px; font-size:12px; font-weight:800; background:rgba(148,163,184,.14); }
+.news-copyright-note { padding:10px 12px; border-left:3px solid #60a5fa; border-radius:7px; background:rgba(59,130,246,.07); font-size:10px; opacity:.7; }
+.news-pagination { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0 12px; }
+.news-pagination .btn-muted { min-height:40px; font-size:11px; }
+.news-source-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid rgba(148,163,184,.18); }
+.news-source-toggle input { width:20px; height:20px; accent-color:#2456e8; flex:0 0 20px; }
+.wishlist-card { background:linear-gradient(145deg,rgba(255,255,255,.85),rgba(239,244,255,.72)) !important; }
+.wishlist-label { display:block; font-size:12px; font-weight:850; }
+.wishlist-label textarea { resize:vertical; min-height:68px; }
+.dark .news-feature-card { background:linear-gradient(145deg,rgba(20,32,52,.98),rgba(24,43,70,.92)); border-color:rgba(148,163,184,.16); }
+.dark .news-number { color:#bfdbfe; background:#1e3a5f; }
+.dark .news-source-label { color:#bfdbfe; background:rgba(59,130,246,.18); }
+.dark .wishlist-card { background:linear-gradient(145deg,rgba(20,32,52,.94),rgba(16,28,48,.88)) !important; }
+@media (max-width:380px) {
+  .prayer-header-button { min-width:65px; padding:0 7px; }
+  .prayer-countdown { font-size:9px; }
+  .prayer-time-item b { font-size:10px; }
+  .news-feature-image { height:140px; }
+  .news-pagination { gap:5px; }
+  .news-pagination .btn-muted { padding:8px; }
+}
