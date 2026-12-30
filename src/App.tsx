@@ -180,7 +180,32 @@ function App() {
         const phoneMatch = raw.match(/(?:\+?62|0)[\s.-]?8[1-9](?:[\s.-]?\d){7,12}/);
         const trackingMatch = raw.match(/\b[A-Z0-9]{10,20}\b/i);
         const labelValue = (labels: string[]) => {
-          const pattern = new RegExp('^\\s*(?:' + labels.join('|') + ')\\s*[:：=\\-]?\\s*(.*)
+          const pattern = new RegExp("^\\s*(?:" + labels.join("|") + ")\\s*[:：=\\-]?\\s*(.*)$", "i");
+          for (let i = 0; i < lines.length; i++) {
+            const match = lines[i].match(pattern);
+            if (!match) continue;
+            const sameLine = (match[1] || "").trim();
+            if (sameLine.length > 1) return sameLine;
+            const next = lines[i + 1] || "";
+            if (next && !/^(?:no\\.?\\s*(?:hp|telp|resi)|telp|telepon|alamat|address|desa|kelurahan|dusun|kecamatan|kota|kode pos)\\b/i.test(next)) return next;
+          }
+          return "";
+        };
+        const name = labelValue(["nama penerima", "penerima", "consignee", "receiver", "kepada"]);
+        const phoneValue = phoneMatch?.[0].replace(/[\\s.-]/g, "");
+        const addressValue = labelValue(["alamat lengkap", "alamat", "address", "tujuan"]);
+        const villageValue = labelValue(["desa", "kelurahan"]);
+        const hamletValue = labelValue(["dusun", "kampung"]);
+        const fallbackName = lines.find(line => /^(?:yth\\.?|kepada)\\s+/i.test(line))?.replace(/^(?:yth\\.?|kepada)\\s+/i, "").trim();
+        const fallbackAddress = lines.find(line => /(?:jl\\.?|jalan|gang|gg\\.?|dusun|desa|rt\\s*[/.-]?\\s*rw)/i.test(line) && line.length > 12);
+        if (name || fallbackName) setRecipient((name || fallbackName || "").replace(/^(?:nama\\s*)/i, "").trim());
+        if (phoneValue) setPhone(phoneValue);
+        if (trackingMatch) setTrackingNumber(trackingMatch[0]);
+        if (addressValue) setAddress(addressValue);
+        else if (fallbackAddress) setAddress(fallbackAddress);
+        if (villageValue) setVillage(villageValue);
+        if (hamletValue) setHamlet(hamletValue);
+        setNotice(name || phoneValue || addressValue ? "OCR selesai. Kolom yang terbaca sudah diisi. Periksa kembali sebelum menyimpan." : "Teks terbaca, tetapi data penerima belum berhasil dikenali. Lihat teks OCR mentah dan isi kolom secara manual.");
       } finally { await worker.terminate(); }
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Gagal membaca label.'); }
     finally { setOcrBusy(false); e.target.value = ''; window.setTimeout(() => setNotice(''), 5000); }
