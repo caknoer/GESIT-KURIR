@@ -63,6 +63,9 @@ function App() {
   const [dateFilter, setDateFilter] = useState('');
   const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
   const [morePanel, setMorePanel] = useState<string | null>(null);
+  const [contactGroup, setContactGroup] = useState<'hamlet' | 'village'>('hamlet');
+  const [selectedContact, setSelectedContact] = useState<string | null>(null);
+  const [selectedMapPoint, setSelectedMapPoint] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [themeReady, setThemeReady] = useState(false);
   const [photo, setPhoto] = useState('');
@@ -128,6 +131,36 @@ function App() {
     }
     return [...groups.entries()];
   }, [visible, groupBy, dateSort]);
+
+  const contactGroups = useMemo(() => {
+    const list = packages.filter(p => p.phone.trim()).slice().sort((a, b) => {
+      const areaA = contactGroup === 'village' ? (a.village || 'Desa belum diisi') : (a.village || 'Desa belum diisi') + ' / ' + (a.hamlet || 'Dusun belum diisi');
+      const areaB = contactGroup === 'village' ? (b.village || 'Desa belum diisi') : (b.village || 'Desa belum diisi') + ' / ' + (b.hamlet || 'Dusun belum diisi');
+      return areaA.localeCompare(areaB, 'id') || a.recipient.localeCompare(b.recipient, 'id');
+    });
+    const groups = new Map<string, DeliveryPackage[]>();
+    list.forEach(item => {
+      const key = contactGroup === 'village' ? (item.village?.trim() || 'Desa belum diisi') : (item.village?.trim() || 'Desa belum diisi') + ' / ' + (item.hamlet?.trim() || 'Dusun belum diisi');
+      groups.set(key, [...(groups.get(key) || []), item]);
+    });
+    return [...groups.entries()];
+  }, [packages, contactGroup]);
+
+  const locatedPackages = useMemo(() => packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number'), [packages]);
+  const mapMarkers = useMemo(() => {
+    if (!locatedPackages.length) return [];
+    const lats = locatedPackages.map(p => p.latitude as number);
+    const lngs = locatedPackages.map(p => p.longitude as number);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const latSpan = Math.max(maxLat - minLat, 0.001);
+    const lngSpan = Math.max(maxLng - minLng, 0.001);
+    return locatedPackages.map(item => ({
+      item,
+      x: 9 + ((item.longitude as number - minLng) / lngSpan) * 82,
+      y: 12 + (1 - ((item.latitude as number - minLat) / latSpan)) * 76
+    }));
+  }, [locatedPackages]);
 
   function whatsappUrl(phoneNumber: string) {
     let digits = phoneNumber.replace(/\D/g, '');
@@ -399,9 +432,11 @@ function App() {
         {notice && <div role="status" className="mt-4 panel px-3 sm:px-4 py-3 text-sm flex gap-2 items-start"><CheckCircle2 size={18} className="text-emerald-600 shrink-0"/><span className="break-words">{notice}</span></div>}
 
         {activeTab === 'home' && <>
-          <section className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2 sm:gap-3 mt-4">
-            <button onClick={() => setShowForm(true)} className="btn-primary flex items-center justify-center gap-2 min-h-12"><Plus size={19}/> Tambah paket</button>
-            <button onClick={() => void downloadBackup()} disabled={busy} className="btn-muted flex items-center justify-center gap-2 min-h-12"><ArrowDownToLine size={18}/> Backup data</button>
+          <section className="grid grid-cols-4 gap-2 mt-4">
+            <button type="button" onClick={() => setShowForm(true)} aria-label="Tambah paket" className="home-shortcut"><Plus size={21}/><span>Tambah</span></button>
+            <button type="button" onClick={() => setActiveTab('packages')} aria-label="Daftar paket" className="home-shortcut"><Package size={21}/><span>Paket</span></button>
+            <button type="button" onClick={() => setActiveTab('map')} aria-label="Peta lokasi" className="home-shortcut"><MapPin size={21}/><span>Peta</span></button>
+            <button type="button" onClick={() => setActiveTab('contacts')} aria-label="Kontak penerima" className="home-shortcut"><Users size={21}/><span>Kontak</span></button>
           </section>
           <section className="panel mt-4 p-3 sm:p-4">
             <div className="flex items-center gap-2 font-bold"><ClipboardList size={18} className="text-blue-600"/> Ringkasan pengiriman</div>
@@ -428,8 +463,8 @@ function App() {
         {activeTab === 'packages' && <>
         <section className="mt-5 sm:mt-6 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="font-extrabold text-lg">Daftar paket</h2>
-            <span className="text-xs text-slate-500 shrink-0">{visible.length} paket</span>
+            <div><h2 className="font-extrabold text-lg">Daftar paket</h2><span className="text-xs text-slate-500">{visible.length} paket</span></div>
+            <button type="button" onClick={() => setShowForm(true)} className="btn-primary min-h-10 px-3 text-xs flex items-center gap-1.5 shrink-0"><Plus size={16}/> Tambah paket</button>
           </div>
           <div className="panel p-3 mb-3 space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Layers size={14}/> Filter & pengurutan</div>
@@ -494,18 +529,38 @@ function App() {
 
         </>}
         {activeTab === 'map' && <section className="mt-4 space-y-3">
-          <div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-extrabold">Peta pengantaran</h2><p className="text-xs text-slate-500 mt-1">Titik GPS yang sudah disimpan pada paket.</p></div><span className="text-xs font-semibold text-blue-700 bg-blue-50 rounded-full px-3 py-1">{packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number').length} titik</span></div>
-          {packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number').length === 0 ? <div className="panel p-6 text-center"><MapPin size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada titik lokasi</div><p className="text-sm text-slate-500 mt-1">Simpan koordinat GPS dari detail paket. Setelah itu, lokasi bisa dibuka di Google Maps.</p><button onClick={() => setActiveTab('packages')} className="btn-primary mt-4">Buka daftar paket</button></div> : packages.filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number').map(item => <article key={item.id} className="panel p-4">
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-bold break-words">{item.recipient}</div><div className="text-xs text-slate-500 mt-1">{[item.hamlet,item.village].filter(Boolean).join(', ') || 'Wilayah belum diisi'}</div><p className="text-xs text-slate-600 mt-2 break-words">{item.address}</p><div className="text-[11px] text-slate-400 mt-2">{item.latitude?.toFixed(6)}, {item.longitude?.toFixed(6)}</div></div><span className={`text-[10px] font-bold px-2 py-1 rounded-full ${statusStyle[item.status]}`}>{statusText[item.status]}</span></div>
-            <button onClick={() => openMaps(item)} className="btn-primary w-full min-h-11 mt-3 flex items-center justify-center gap-2"><Navigation size={16}/> Navigasi Google Maps</button>
-          </article>)}
+          <div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-extrabold">Peta pengantaran</h2><p className="text-xs text-slate-500 mt-1">Ketuk titik untuk melihat penerima.</p></div><span className="text-xs font-semibold text-blue-700 bg-blue-50 rounded-full px-3 py-1">{locatedPackages.length} titik</span></div>
+          {locatedPackages.length === 0 ? <div className="panel p-6 text-center"><MapPin size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada titik lokasi</div><p className="text-sm text-slate-500 mt-1">Simpan titik GPS dari detail paket untuk menampilkannya di sini.</p><button onClick={() => setActiveTab('packages')} className="btn-primary mt-4">Buka daftar paket</button></div> : <>
+            <div className="map-canvas relative overflow-hidden rounded-3xl border border-slate-200">
+              <div className="map-road map-road-a"/><div className="map-road map-road-b"/><div className="map-road map-road-c"/><div className="map-road map-road-d"/><div className="map-water"/><div className="map-park"/>
+              {mapMarkers.map(({item,x,y},index) => <button key={item.id} type="button" title={item.recipient} onClick={() => setSelectedMapPoint(selectedMapPoint === item.id ? null : item.id)} className={"map-marker " + (selectedMapPoint === item.id ? 'is-selected' : '')} style={{left:x + '%',top:y + '%'}}><span>{index+1}</span></button>)}
+              <div className="absolute bottom-3 left-3 rounded-xl bg-white/90 text-[10px] text-slate-500 px-2.5 py-1.5 shadow">Titik GPS tersimpan</div>
+            </div>
+            <div className="flex items-center justify-between px-1"><h3 className="font-bold text-sm">Lokasi tersimpan</h3><span className="text-[11px] text-slate-400">Pilih penerima</span></div>
+            <div className="space-y-2">
+              {locatedPackages.map((item,index) => <div key={item.id} className="panel overflow-hidden">
+                <button type="button" onClick={() => setSelectedMapPoint(selectedMapPoint === item.id ? null : item.id)} className="w-full p-3 flex items-center gap-3 text-left">
+                  <span className={"map-list-number " + (selectedMapPoint === item.id ? 'is-selected' : '')}>{index+1}</span>
+                  <span className="min-w-0 flex-1"><span className="block font-bold text-sm truncate">{item.recipient}</span><span className="block text-[11px] text-slate-500 truncate">{[item.hamlet,item.village].filter(Boolean).join(', ') || 'Wilayah belum diisi'}</span></span>
+                  <span className={"text-[10px] font-bold px-2 py-1 rounded-full " + statusStyle[item.status]}>{statusText[item.status]}</span>
+                </button>
+                {selectedMapPoint === item.id && <div className="px-3 pb-3 pt-1 border-t border-slate-100 dark:border-slate-700">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{item.address}</p><p className="text-[10px] text-slate-400 mt-2">{item.latitude?.toFixed(6)}, {item.longitude?.toFixed(6)}</p>
+                  <button onClick={() => openMaps(item)} className="btn-primary w-full min-h-10 mt-3 flex items-center justify-center gap-2"><Navigation size={15}/> Buka navigasi Google Maps</button>
+                </div>}
+              </div>)}
+            </div>
+          </>}
         </section>}
         {activeTab === 'contacts' && <section className="mt-4 space-y-3">
-          <div><h2 className="text-lg font-extrabold">Kontak penerima</h2><p className="text-xs text-slate-500 mt-1">Kontak disusun otomatis dari data paket yang memiliki nomor HP.</p></div>
-          {packages.filter(p => p.phone.trim()).length === 0 ? <div className="panel p-6 text-center"><Users size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada kontak</div><p className="text-sm text-slate-500 mt-1">Nomor HP penerima akan muncul di sini setelah dicatat pada paket.</p></div> : packages.filter(p => p.phone.trim()).map(item => <article key={item.id} className="panel p-4">
-            <div className="font-bold">{item.recipient}</div><div className="text-sm text-slate-500 mt-1">{item.phone}</div><div className="text-xs text-slate-400 mt-1">{[item.hamlet,item.village].filter(Boolean).join(', ')}</div>
-            <div className="grid grid-cols-2 gap-2 mt-3"><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="min-h-10 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2"><MessageCircle size={15}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\d]/g, '')}`} className="min-h-10 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><Phone size={15}/> Telepon</a></div>
-          </article>)}
+          <div><h2 className="text-lg font-extrabold">Kontak penerima</h2><p className="text-xs text-slate-500 mt-1">Ketuk nama untuk membuka informasi lengkap.</p></div>
+          <div className="flex gap-2"><button type="button" onClick={() => {setContactGroup('hamlet');setSelectedContact(null);}} className={"rounded-full px-4 py-2 text-xs font-bold " + (contactGroup === 'hamlet' ? 'bg-[#101827] text-white' : 'bg-white border border-slate-200 text-slate-600')}>Per dusun</button><button type="button" onClick={() => {setContactGroup('village');setSelectedContact(null);}} className={"rounded-full px-4 py-2 text-xs font-bold " + (contactGroup === 'village' ? 'bg-[#101827] text-white' : 'bg-white border border-slate-200 text-slate-600')}>Per desa</button></div>
+          {contactGroups.length === 0 ? <div className="panel p-6 text-center"><Users size={28} className="mx-auto text-slate-400"/><div className="font-bold mt-3">Belum ada kontak</div><p className="text-sm text-slate-500 mt-1">Nomor HP penerima akan muncul di sini setelah dicatat pada paket.</p></div> : contactGroups.map(([groupName,items]) => <section key={groupName} className="space-y-2"><div className="flex items-center justify-between px-1"><h3 className="text-xs font-bold text-slate-500">{groupName}</h3><span className="text-[10px] text-slate-400">{items.length} kontak</span></div>{items.map(item => <div key={item.id} className="panel overflow-hidden">
+            <button type="button" onClick={() => setSelectedContact(selectedContact === item.id ? null : item.id)} className="w-full p-3 flex items-center gap-3 text-left">
+              <span className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0"><Users size={17}/></span><span className="min-w-0 flex-1"><span className="block font-bold text-sm truncate">{item.recipient}</span><span className="block text-[11px] text-slate-500 truncate">{item.phone}</span></span><span className="text-slate-400 text-xs">{selectedContact === item.id ? 'Tutup' : 'Detail'}</span>
+            </button>
+            {selectedContact === item.id && <div className="px-3 pb-3 pt-1 border-t border-slate-100 dark:border-slate-700"><div className="text-xs text-slate-600 dark:text-slate-300">{[item.hamlet,item.village].filter(Boolean).join(', ') || 'Wilayah belum diisi'}</div><p className="text-xs text-slate-600 dark:text-slate-300 mt-2">{item.address}</p>{item.trackingNumber && <p className="text-[11px] text-slate-400 mt-2">Resi: {item.trackingNumber}</p>}<div className="grid grid-cols-2 gap-2 mt-3"><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="min-h-10 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2"><MessageCircle size={15}/> WhatsApp</a><a href={'tel:' + item.phone.replace(/[^+\d]/g, '')} className="min-h-10 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><Phone size={15}/> Telepon</a></div></div>}
+          </div>)}</section>)}
         </section>}
         {activeTab === 'more' && <>
           <section className="more-hero mt-4 rounded-3xl p-5 text-white overflow-hidden">
