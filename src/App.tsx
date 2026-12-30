@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers } from 'lucide-react';
 import { db, exportDatabase, importDatabase } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
 
@@ -41,6 +41,10 @@ function App() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [village, setVillage] = useState('');
+  const [hamlet, setHamlet] = useState('');
+  const [groupBy, setGroupBy] = useState<'village' | 'hamlet'>('village');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [photo, setPhoto] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [latitude, setLatitude] = useState<number | undefined>();
@@ -52,7 +56,16 @@ function App() {
   const photoRef = useRef<HTMLInputElement>(null);
 
   async function refresh() { setPackages(await db.packages.orderBy('createdAt').reverse().toArray()); }
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    void db.settings.get('theme').then(setting => {
+      if (setting?.value === 'dark' || setting?.value === 'light') setTheme(setting.value);
+    });
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    void db.settings.put({ key: 'theme', value: theme });
+  }, [theme]);
 
   const counts = useMemo(() => ({
     all: packages.length,
@@ -64,9 +77,32 @@ function App() {
   const visible = useMemo(() => packages.filter(p => {
     const matchesFilter = filter === 'all' || p.status === filter;
     const q = search.trim().toLocaleLowerCase('id-ID');
-    const matchesSearch = !q || [p.recipient, p.phone, p.address, p.notes].some(v => v.toLocaleLowerCase('id-ID').includes(q));
+    const matchesSearch = !q || [p.recipient, p.phone, p.address, p.village || '', p.hamlet || '', p.notes].some(v => v.toLocaleLowerCase('id-ID').includes(q));
     return matchesFilter && matchesSearch;
   }), [packages, filter, search]);
+
+  const groupedVisible = useMemo(() => {
+    const groups = new Map<string, DeliveryPackage[]>();
+    const sorted = [...visible].sort((a, b) => {
+      const areaA = (groupBy === 'village' ? a.village : `${a.village || 'Desa belum diisi'} / ${a.hamlet || 'Dusun belum diisi'}`) || 'Wilayah belum diisi';
+      const areaB = (groupBy === 'village' ? b.village : `${b.village || 'Desa belum diisi'} / ${b.hamlet || 'Dusun belum diisi'}`) || 'Wilayah belum diisi';
+      return areaA.localeCompare(areaB, 'id') || a.recipient.localeCompare(b.recipient, 'id');
+    });
+    for (const item of sorted) {
+      const key = groupBy === 'village'
+        ? (item.village?.trim() || 'Desa belum diisi')
+        : `${item.village?.trim() || 'Desa belum diisi'} / ${item.hamlet?.trim() || 'Dusun belum diisi'}`;
+      groups.set(key, [...(groups.get(key) || []), item]);
+    }
+    return [...groups.entries()];
+  }, [visible, groupBy]);
+
+  function whatsappUrl(phoneNumber: string) {
+    let digits = phoneNumber.replace(/\\D/g, '');
+    if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+    if (!digits.startsWith('62')) digits = '62' + digits;
+    return `https://wa.me/${digits}`;
+  }
 
   async function choosePhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -150,14 +186,14 @@ function App() {
     const now = new Date().toISOString();
     const item: DeliveryPackage = {
       id: newId(), recipient: recipient.trim(), phone: phone.trim(), address: address.trim(),
-      notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending',
+      village: village.trim(), hamlet: hamlet.trim(), notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending',
       createdAt: now, updatedAt: now, deliveredAt: null
     };
     await db.transaction('rw', db.packages, db.deliveryHistory, async () => {
       await db.packages.add(item);
       await db.deliveryHistory.add({ id: newId(), packageId: item.id, status: 'pending', changedAt: now });
     });
-    setRecipient(''); setPhone(''); setAddress(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined); setShowForm(false);
+    setRecipient(''); setPhone(''); setAddress(''); setVillage(''); setHamlet(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined); setShowForm(false);
     await refresh();
     setNotice('Paket berhasil ditambahkan.');
     window.setTimeout(() => setNotice(''), 2500);
@@ -224,7 +260,7 @@ function App() {
               <div className="text-[11px] font-semibold tracking-[.18em] text-slate-300 mt-2">GAYA ELIT, KERJA SULIT</div>
               <div className="text-xs text-slate-400 mt-1">Kerjanya Gesit, Hidup Nggak Makin Sulit.</div>
             </div>
-            <div className="w-11 h-11 shrink-0 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div>
+            <div className="flex items-center gap-2 shrink-0"><button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Aktifkan mode malam' : 'Aktifkan mode siang'} className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">{theme === 'light' ? <Moon size={19}/> : <Sun size={19}/>}</button><div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div></div>
           </div>
           <div className="mt-5 text-xs sm:text-sm text-slate-300 capitalize">{today} <span className="text-slate-500">· Data contoh lokal</span></div>
           <h1 className="text-xl font-bold mt-2">Siap mengantar paket?</h1>
@@ -262,6 +298,7 @@ function App() {
             <h2 className="font-extrabold text-lg">Daftar paket</h2>
             <span className="text-xs text-slate-500 shrink-0">{visible.length} paket</span>
           </div>
+          <div className="flex flex-wrap items-center gap-2 mb-3"><label className="text-xs font-semibold text-slate-500 flex items-center gap-1"><Layers size={14}/> Kelompokkan:</label><select value={groupBy} onChange={e => setGroupBy(e.target.value as 'village' | 'hamlet')} className="field !w-auto !py-2 text-xs"><option value="village">Per desa</option><option value="hamlet">Per dusun</option></select></div>
           <div className="relative mb-3">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
             <input className="field pl-10" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari nama, nomor, atau alamat..."/>
@@ -277,15 +314,16 @@ function App() {
               <p className="text-sm text-slate-500 mt-1">{packages.length === 0 ? 'Tambahkan paket pertama untuk memulai.' : 'Coba kata kunci atau filter lain.'}</p>
               {packages.length === 0 && <button onClick={() => setShowForm(true)} className="btn-primary mt-4">Tambah paket pertama</button>}
             </div>
-          ) : <div className="space-y-3">
-            {visible.map(item => <article key={item.id} className="panel p-3 sm:p-4 min-w-0">
+          ) : <div className="space-y-4">
+            {groupedVisible.map(([groupName, groupItems]) => <section key={groupName} className="space-y-3"><div className="flex items-center justify-between px-1"><h3 className="font-bold text-sm text-slate-700">{groupName}</h3><span className="text-[11px] text-slate-400">{groupItems.length} paket</span></div>{groupItems.map(item => <article key={item.id} className="panel p-3 sm:p-4 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-bold text-[15px] break-words">{item.recipient}</div>
-                  {item.phone && <a href={`tel:${item.phone}`} className="text-xs text-blue-600 mt-1 inline-block">{item.phone}</a>}
+                  {item.phone && <div className="flex flex-wrap items-center gap-2 mt-1"><span className="text-xs text-slate-500">{item.phone}</span><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-bold"><MessageCircle size={13}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\\d]/g, '')}`} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-blue-700 px-2 py-1 text-[11px] font-bold"><Phone size={13}/> Telepon</a></div>}
                 </div>
                 <span className={`shrink-0 text-[10px] font-bold px-2 py-1.5 rounded-full whitespace-nowrap ${statusStyle[item.status]}`}>{statusText[item.status]}</span>
               </div>
+              {(item.village || item.hamlet) && <div className="text-xs text-slate-500 mt-2">{[item.hamlet, item.village].filter(Boolean).join(', ')}</div>}
               <div className="flex gap-2 mt-3 text-sm text-slate-600 min-w-0"><MapPin size={17} className="shrink-0 text-slate-400 mt-0.5"/><span className="whitespace-pre-wrap break-words min-w-0">{item.address}</span></div>
               {item.photoDataUrl && <div className="mt-3"><img src={item.photoDataUrl} alt={`Foto rumah penerima ${item.recipient}`} loading="lazy" className="house-photo" /></div>}
               {item.notes && <p className="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg p-2 break-words">{item.notes}</p>}
@@ -319,7 +357,7 @@ function App() {
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
         </section>
-        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT Lite v1.1 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
+        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT Lite v1.2 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
       </main>
 
       {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowForm(false)}>
@@ -331,7 +369,8 @@ function App() {
           <form onSubmit={addPackage} className="space-y-3">
             <label className="block text-sm font-semibold">Nama penerima <span className="text-rose-500">*</span><input autoFocus required value={recipient} onChange={e => setRecipient(e.target.value)} className="field mt-1.5" placeholder="Nama penerima"/></label>
             <label className="block text-sm font-semibold">Nomor HP<input value={phone} onChange={e => setPhone(e.target.value)} className="field mt-1.5" inputMode="tel" placeholder="08xxxxxxxxxx"/></label>
-            <label className="block text-sm font-semibold">Alamat <span className="text-rose-500">*</span><textarea required rows={3} value={address} onChange={e => setAddress(e.target.value)} className="field mt-1.5 resize-y" placeholder="Dusun, desa, patokan rumah..."/></label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><label className="block text-sm font-semibold">Desa<input value={village} onChange={e => setVillage(e.target.value)} className="field mt-1.5" placeholder="Nama desa"/></label><label className="block text-sm font-semibold">Dusun<input value={hamlet} onChange={e => setHamlet(e.target.value)} className="field mt-1.5" placeholder="Nama dusun"/></label></div>
+            <label className="block text-sm font-semibold">Alamat / patokan <span className="text-rose-500">*</span><textarea required rows={3} value={address} onChange={e => setAddress(e.target.value)} className="field mt-1.5 resize-y" placeholder="Nama jalan, nomor rumah, patokan..."/></label>
             <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><MapPin size={17} className="text-blue-600"/> Titik lokasi rumah <span className="text-xs font-normal text-slate-400">(opsional)</span></div>
               <p className="text-xs text-slate-500 mt-1">Rekam GPS saat berada di depan rumah penerima. Pastikan izin lokasi Chrome aktif.</p>
