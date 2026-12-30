@@ -34,6 +34,8 @@ export interface GesitBackup {
   app: 'GESIT';
   format: 'gesit-local-backup';
   version: 1;
+  schemaVersion?: 1;
+  backupId?: string;
   exportedAt: string;
   data: {
     packages: DeliveryPackage[];
