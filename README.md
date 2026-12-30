@@ -17,7 +17,7 @@ GESIT dikembangkan dengan pendekatan **mobile-first**. Aplikasi ini dirancang un
 |---|---|
 | Produk | GESIT PWA |
 | Versi produk | **v1.0** |
-| Fase | **Phase 2** (Local Account & Data Security) |
+| Fase | **Phase 3** (Smart Productivity) |
 | Platform saat ini | Progressive Web App |
 | Status data | Penyimpanan lokal di perangkat |
 | Repositori | [caknoer/GESIT-KURIR](https://github.com/caknoer/GESIT-KURIR) |
@@ -64,8 +64,12 @@ Fitur di bawah ini merujuk pada implementasi aplikasi saat ini. Rencana pengemba
 - Menampilkan data penerima yang memiliki koordinat.
 - Membantu menemukan kembali lokasi rumah penerima.
 - Membuka petunjuk arah melalui Google Maps.
+- Menyaring penerima berdasarkan desa dan dusun secara terpisah dari filter tab Penerima.
+- Mengelompokkan titik GPS berdasarkan dusun.
+- Menampilkan jumlah penerima di wilayah terpilih dan jumlah yang sudah memiliki koordinat.
+- Menandai penerima yang belum memiliki koordinat agar bisa dilengkapi sebelum berangkat.
 
-Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
+Pengelompokan membantu persiapan wilayah, tetapi belum menghitung rute tercepat atau mengurutkan perjalanan secara otomatis. Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
 
 ### 4. Berita
 
