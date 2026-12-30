@@ -6,6 +6,8 @@ import {
 } from './security';
 
 const AUTH_KEY = 'local_auth_v1';
+const AUTH_SESSION_KEY = 'local_auth_session_expires_v1';
+const SESSION_DURATION_MS = 60 * 60 * 1000;
 const LOCKOUT_KEY = 'local_auth_lockout_v1';
 type LoginThrottle = { failures: number; lockouts: number; lockedUntil: number };
 
@@ -65,7 +67,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
 
   useEffect(() => {
-    const lock = () => { setUnlocked(false); setPassword(''); setOtp(''); };
+    const lock = () => {
+      window.localStorage.removeItem(AUTH_SESSION_KEY);
+      setUnlocked(false);
+      setPassword('');
+      setOtp('');
+    };
     window.addEventListener('gesit:lock', lock);
     let alive = true;
     void Promise.all([readAuth(), readLoginThrottle()]).then(([value, throttle]) => {
@@ -73,11 +80,41 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         setAccount(value);
         setUsername(value?.username ?? '');
         setLockedUntil(throttle.lockedUntil);
+        const savedExpiry = Number(window.localStorage.getItem(AUTH_SESSION_KEY) || 0);
+        if (value && Number.isFinite(savedExpiry) && savedExpiry > Date.now()) {
+          setUnlocked(true);
+        } else {
+          window.localStorage.removeItem(AUTH_SESSION_KEY);
+        }
         setLoading(false);
       }
     }).catch(e => { if (alive) { setError(e instanceof Error ? e.message : 'Gagal membaca akun.'); setLoading(false); } });
     return () => { alive = false; window.removeEventListener('gesit:lock', lock); };
   }, []);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    const savedExpiry = Number(window.localStorage.getItem(AUTH_SESSION_KEY) || 0);
+    const remaining = savedExpiry - Date.now();
+    if (remaining <= 0) {
+      window.localStorage.removeItem(AUTH_SESSION_KEY);
+      setUnlocked(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      window.localStorage.removeItem(AUTH_SESSION_KEY);
+      setUnlocked(false);
+      setPassword('');
+      setOtp('');
+      setError('Sesi login telah berakhir. Silakan masuk kembali.');
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [unlocked]);
+
+  function unlockSession() {
+    window.localStorage.setItem(AUTH_SESSION_KEY, String(Date.now() + SESSION_DURATION_MS));
+    setUnlocked(true);
+  }
 
   useEffect(() => {
     if (!lockedUntil) { setLockoutSeconds(0); return; }
@@ -116,7 +153,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       if (!await verifyTotpCode(setupSecret, setupOtp)) return setError('Kode OTP belum benar. Periksa waktu perangkat dan coba lagi.');
       const secured = await addTotpToAuth(setupRecord, password, setupSecret);
       await db.settings.put({ key: AUTH_KEY, value: JSON.stringify(secured) });
-      setAccount(secured); setUnlocked(true); setPassword(''); setConfirm('');
+      setAccount(secured); unlockSession(); setPassword(''); setConfirm('');
     } catch { setError('Authenticator gagal diaktifkan.'); }
     finally { setBusy(false); }
   }
@@ -126,7 +163,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       await db.settings.put({ key: AUTH_KEY, value: JSON.stringify(setupRecord) });
-      setAccount(setupRecord); setUnlocked(true); setPassword(''); setConfirm('');
+      setAccount(setupRecord); unlockSession(); setPassword(''); setConfirm('');
     } catch { setError('Akun gagal disimpan.'); }
     finally { setBusy(false); }
   }
@@ -152,7 +189,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         return;
       }
       await db.settings.delete(LOCKOUT_KEY);
-      setUnlocked(true); setPassword(''); setOtp('');
+      unlockSession(); setPassword(''); setOtp('');
     } catch { setError('Gagal memverifikasi akun.'); }
     finally { setBusy(false); }
   }
