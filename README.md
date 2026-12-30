@@ -17,7 +17,7 @@ GESIT dikembangkan dengan pendekatan **mobile-first**. Aplikasi ini dirancang un
 |---|---|
 | Produk | GESIT PWA |
 | Versi produk | **v1.0** |
-| Fase | **Phase 1** (persiapan Phase 2) |
+| Fase | **Phase 2** (Local Account & Data Security) |
 | Platform saat ini | Progressive Web App |
 | Status data | Penyimpanan lokal di perangkat |
 | Repositori | [caknoer/GESIT-KURIR](https://github.com/caknoer/GESIT-KURIR) |
@@ -80,7 +80,8 @@ Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
 - Menyimpan wishlist dan tujuan pribadi.
 - Melihat jadwal salat berdasarkan kota dan metode perhitungan yang dipilih.
 - Mengatur sumber berita.
-- Mengelola backup dan pemulihan data.
+- Membuat backup terenkripsi dengan password khusus.
+- Memulihkan backup terenkripsi atau file JSON lama yang belum dienkripsi.
 
 ### 6. Akun lokal dan keamanan
 
@@ -97,10 +98,14 @@ Ketersediaan koordinat bergantung pada izin lokasi dan perangkat yang digunakan.
 
 - Mengekspor data aplikasi ke file JSON.
 - Memeriksa isi backup sebelum pemulihan.
-- Memulihkan data dengan mode **Merge** atau **Replace**.
-- Mempertahankan identitas data dan relasi riwayat sesuai validasi format backup.
+- Backup baru dienkripsi menggunakan AES-256-GCM dengan kunci turunan PBKDF2-SHA256.
+- Password backup diminta saat ekspor dan tidak disimpan oleh aplikasi.
+- Restore menerima backup terenkripsi maupun format JSON lama yang belum dienkripsi.
+- Memeriksa struktur dan relasi data sebelum pemulihan.
+- Mendukung mode **Merge** atau **Replace**.
+- Metadata akun lokal dan pembatasan login tidak ikut diekspor dan dipertahankan saat mode Replace.
 
-**Penting:** backup tetap perlu dilakukan secara berkala. Penyimpanan lokal bukan pengganti salinan cadangan.
+**Penting:** password backup tidak dapat dipulihkan jika hilang. Simpan terpisah dari file backup. File backup JSON lama tetap dapat dipulihkan, tetapi tidak memiliki perlindungan enkripsi. Backup terenkripsi tidak berarti database aktif di IndexedDB ikut terenkripsi. Buat salinan cadangan secara berkala.
 
 ---
 
