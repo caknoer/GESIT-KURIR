@@ -73,7 +73,6 @@ function App() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
-  const [aboutSection, setAboutSection] = useState<string | null>('identity');
   const fileRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const ocrRef = useRef<HTMLInputElement>(null);
@@ -100,12 +99,12 @@ function App() {
     failed: packages.filter(p => p.status === 'failed').length
   }), [packages]);
 
-  const villageOptions = useMemo(() => [...new Set(packages.map(p => p.village.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')), [packages]);
-  const hamletOptions = useMemo(() => [...new Set(packages.filter(p => villageFilter === 'all' || p.village.trim() === villageFilter).map(p => p.hamlet.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')), [packages, villageFilter]);
+  const villageOptions = useMemo(() => [...new Set(packages.map(p => (p.village || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')), [packages]);
+  const hamletOptions = useMemo(() => [...new Set(packages.filter(p => villageFilter === 'all' || (p.village || '').trim() === villageFilter).map(p => (p.hamlet || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')), [packages, villageFilter]);
   const visible = useMemo(() => packages.filter(p => {
     const matchesFilter = filter === 'all' || p.status === filter;
-    const matchesVillage = villageFilter === 'all' || p.village.trim() === villageFilter;
-    const matchesHamlet = hamletFilter === 'all' || p.hamlet.trim() === hamletFilter;
+    const matchesVillage = villageFilter === 'all' || (p.village || '').trim() === villageFilter;
+    const matchesHamlet = hamletFilter === 'all' || (p.hamlet || '').trim() === hamletFilter;
     const createdDate = new Date(p.createdAt);
     const dateKey = [createdDate.getFullYear(), String(createdDate.getMonth() + 1).padStart(2, '0'), String(createdDate.getDate()).padStart(2, '0')].join('-');
     const matchesDate = !dateFilter || dateKey === dateFilter;
