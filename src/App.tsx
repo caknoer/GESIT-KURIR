@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ChangeEvent } from 'react';
-import { Archive, House, ArrowDownToLine, ArrowUpFromLine, CheckCircle2, MapPin, Plus, Search, X, Camera, MessageCircle, Phone, Sun, Moon, Users, MoreHorizontal, Navigation, Pencil, Trash2, SlidersHorizontal, CalendarDays, AlertTriangle, Sparkles, ChevronDown, ImagePlus, LocateFixed, Contact, BookUser, Newspaper, Clock3, ExternalLink, RefreshCw, ChevronLeft, Heart } from 'lucide-react';
+import { Archive, House, ArrowDownToLine, ArrowUpFromLine, CheckCircle2, MapPin, Plus, Search, X, Camera, MessageCircle, Phone, Sun, Moon, Users, MoreHorizontal, Navigation, Pencil, Trash2, SlidersHorizontal, CalendarDays, AlertTriangle, Sparkles, ChevronDown, ImagePlus, LocateFixed, BookUser, Newspaper, Clock3, ExternalLink, RefreshCw, ChevronLeft, Heart } from 'lucide-react';
 import { db, exportDatabase, importDatabase, inspectBackup, type RestoreMode } from './db';
 import type { DeliveryPackage } from './types';
 import { DEFAULT_NEWS_SOURCES, fetchMaduraNews, type NewsItem, type NewsSource } from './news';
