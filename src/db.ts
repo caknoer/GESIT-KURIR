@@ -74,6 +74,7 @@ export function inspectBackup(payload: unknown): BackupSummary {
   return { packages: data.packages.length, deliveryHistory: data.deliveryHistory.length, settings: data.settings.length };
 }
 export async function importDatabase(payload: unknown, mode: RestoreMode = 'merge'): Promise<BackupSummary> {
+  if (mode !== 'merge' && mode !== 'replace') throw new Error('Mode pemulihan tidak valid.');
   const data = validateBackup(payload);
   await db.transaction('rw', db.packages, db.deliveryHistory, db.settings, async () => {
     if (mode === 'replace') await Promise.all([db.packages.clear(), db.deliveryHistory.clear(), db.settings.clear()]);
