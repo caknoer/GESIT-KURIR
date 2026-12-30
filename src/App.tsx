@@ -45,6 +45,7 @@ function App() {
   const [hamlet, setHamlet] = useState('');
   const [groupBy, setGroupBy] = useState<'village' | 'hamlet'>('village');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [themeReady, setThemeReady] = useState(false);
   const [photo, setPhoto] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [latitude, setLatitude] = useState<number | undefined>();
@@ -60,12 +61,14 @@ function App() {
     void refresh();
     void db.settings.get('theme').then(setting => {
       if (setting?.value === 'dark' || setting?.value === 'light') setTheme(setting.value);
+      setThemeReady(true);
     });
   }, []);
   useEffect(() => {
+    if (!themeReady) return;
     document.documentElement.classList.toggle('dark', theme === 'dark');
     void db.settings.put({ key: 'theme', value: theme });
-  }, [theme]);
+  }, [theme, themeReady]);
 
   const counts = useMemo(() => ({
     all: packages.length,
@@ -226,7 +229,7 @@ function App() {
       const a = document.createElement('a');
       a.href = url; a.download = `GESIT-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click(); URL.revokeObjectURL(url);
-      setNotice('Backup berhasil dibuat, termasuk foto rumah.');
+      setNotice('Backup berhasil dibuat, termasuk foto dan titik koordinat.');
     } catch { setNotice('Gagal membuat backup.'); }
     finally { setBusy(false); window.setTimeout(() => setNotice(''), 3000); }
   }
@@ -251,7 +254,7 @@ function App() {
   const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-hidden bg-[#f4f6fa]">
+    <div className="app-shell min-h-screen min-w-0 overflow-x-hidden bg-[#f4f6fa]">
       <header className="bg-[#101827] text-white px-4 sm:px-5 pt-6 sm:pt-7 pb-7 sm:pb-8 rounded-b-[24px] sm:rounded-b-[28px]">
         <div className="max-w-2xl mx-auto min-w-0">
           <div className="flex items-center justify-between gap-3">
@@ -352,7 +355,7 @@ function App() {
 
         <section className="panel mt-5 sm:mt-6 p-3 sm:p-4">
           <div className="flex items-center gap-2 font-bold"><Archive size={18} className="text-blue-600"/> Pindahkan / pulihkan data</div>
-          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT Lite. Foto rumah ikut dipulihkan jika tersedia di backup.</p>
+          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT Lite. Foto rumah, koordinat GPS, desa, dan dusun ikut dipulihkan jika tersedia di backup.</p>
           <button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> Impor backup JSON</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
