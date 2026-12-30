@@ -33,6 +33,25 @@ describe('GESIT backup and restore', () => {
     expect(result.data.settings).toHaveLength(1);
   });
 
+  it('excludes device-bound authentication and biometric records from portable backups', async () => {
+    await db.settings.bulkPut([
+      { key: 'local_auth_v1', value: 'account' },
+      { key: 'local_auth_lockout_v1', value: 'lockout' },
+      { key: 'local_auth_biometric_v1', value: 'device credential' },
+      { key: 'theme', value: 'dark' }
+    ]);
+    const result = await exportDatabase();
+    expect(result.data.settings.map(item => item.key)).toEqual(['theme']);
+  });
+
+  it('preserves this device biometric enrollment during replace restore', async () => {
+    await db.settings.put({ key: 'local_auth_biometric_v1', value: 'this device credential' });
+    await importDatabase(backup(), 'replace');
+    expect(await db.settings.get('local_auth_biometric_v1')).toEqual({
+      key: 'local_auth_biometric_v1', value: 'this device credential'
+    });
+  });
+
   it('previews record counts without changing local data', async () => {
     await db.packages.put(packageRow('local'));
     expect(inspectBackup(backup())).toEqual({ packages: 1, deliveryHistory: 1, settings: 1 });
