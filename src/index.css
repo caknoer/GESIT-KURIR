@@ -671,3 +671,31 @@ button:focus-visible, a:focus-visible {
 .recipient-warning-icon { color:#dc2626 !important; stroke:#dc2626 !important; }
 .dark .recipient-village-missing { color:#f87171 !important; }
 .dark .recipient-warning-icon { color:#f87171 !important; stroke:#f87171 !important; }
+
+
+/* Local account gate */
+.gesit-auth-screen { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:22px; background:radial-gradient(ellipse at 10% 5%,#dbeafe,transparent 42%),linear-gradient(145deg,#eff6ff,#f8fafc 55%,#e0e7ff); color:#172033; }
+.gesit-auth-card { width:100%; max-width:420px; padding:26px; border:1px solid rgba(255,255,255,.9); border-radius:26px; background:rgba(255,255,255,.9); box-shadow:0 24px 70px rgba(30,64,120,.16); backdrop-filter:blur(18px); }
+.gesit-auth-mark { font-size:29px; font-weight:950; letter-spacing:.16em; color:#173b72; }
+.gesit-auth-kicker { margin-top:5px; color:#64748b; font-size:10px; font-weight:850; letter-spacing:.18em; }
+.gesit-auth-card h1 { margin-top:26px; font-size:23px; font-weight:900; letter-spacing:-.03em; }
+.gesit-auth-description { margin-top:7px; color:#64748b; font-size:13px; line-height:1.55; }
+.gesit-auth-label { display:block; margin-top:17px; color:#334155; font-size:12px; font-weight:800; }
+.gesit-auth-input { display:block; width:100%; margin-top:7px; padding:13px 14px; border:1px solid #dbe3ef; border-radius:13px; outline:none; background:#f8fafc; color:#172033; font-size:16px; }
+.gesit-auth-input:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.13); }
+.gesit-auth-primary,.gesit-auth-secondary { width:100%; min-height:48px; margin-top:18px; border-radius:13px; font-size:13px; font-weight:850; }
+.gesit-auth-primary { color:#fff; background:linear-gradient(135deg,#1d4ed8,#3b82f6); box-shadow:0 8px 18px rgba(37,99,235,.2); }
+.gesit-auth-secondary { margin-top:9px; color:#1e40af; background:#eff6ff; border:1px solid #dbeafe; }
+.gesit-auth-primary:disabled,.gesit-auth-secondary:disabled { opacity:.55; }
+.gesit-auth-secret { margin-top:16px; padding:14px; border:1px dashed #93c5fd; border-radius:12px; background:#eff6ff; color:#1e3a8a; text-align:center; font:800 17px ui-monospace,monospace; letter-spacing:.12em; overflow-wrap:anywhere; }
+.gesit-auth-error { margin-top:13px; color:#dc2626; font-size:12px; font-weight:750; line-height:1.45; }
+.gesit-auth-footnote { margin-top:22px; color:#94a3b8; text-align:center; font-size:10px; line-height:1.5; }
+.dark .gesit-auth-screen { background:radial-gradient(ellipse at 10% 5%,#172d50,transparent 42%),linear-gradient(145deg,#0b1220,#111c30 55%,#101827); color:#e5efff; }
+.dark .gesit-auth-card { background:rgba(19,29,46,.94); border-color:#30435e; box-shadow:0 24px 70px rgba(0,0,0,.35); }
+.dark .gesit-auth-mark { color:#bfdbfe; }
+.dark .gesit-auth-kicker,.dark .gesit-auth-description,.dark .gesit-auth-footnote { color:#9aabc2; }
+.dark .gesit-auth-label { color:#dbeafe; }
+.dark .gesit-auth-input { color:#e5efff; background:#0f1726; border-color:#334155; }
+.dark .gesit-auth-secret { color:#bfdbfe; background:#142d50; border-color:#31547d; }
+.dark .gesit-auth-secondary { color:#bfdbfe; background:#172c4b; border-color:#31547d; }
+@media(max-width:380px){.gesit-auth-screen{padding:14px}.gesit-auth-card{padding:21px;border-radius:22px}}
