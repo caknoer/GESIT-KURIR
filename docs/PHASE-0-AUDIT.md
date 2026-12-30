@@ -1,75 +1,78 @@
 # GESIT PWA — Phase 0 Audit
 
-Tanggal audit: 30 Desember 2026  
+Tanggal pembaruan: 30 Desember 2026  
 Repositori: https://github.com/caknoer/GESIT-KURIR  
-Status: **Phase 0 — berjalan, belum lulus**
+Status: **Phase 0 — menunggu pengujian perangkat Android**
 
 ## Tujuan
 
-Menstabilkan fondasi PWA dan melindungi data lokal sebelum pengembangan fitur Phase 1. Dokumen ini mencatat kondisi kode yang benar-benar ditemukan pada repositori, bukan daftar fitur impian.
+Menstabilkan fondasi PWA dan melindungi data lokal sebelum pengembangan fitur Phase 1. Catatan ini membedakan implementasi yang sudah diperiksa dari pengujian yang hanya dapat dilakukan pada perangkat nyata.
 
-## Kondisi yang terverifikasi
+## Kondisi teknis terverifikasi
 
 - React 18, TypeScript, Vite 6, Tailwind CSS 3, Dexie 4.
 - Database IndexedDB bernama `GESIT_LITE_DB`, schema Dexie versi 1.
 - Object store: `packages`, `deliveryHistory`, `settings`.
-- Data paket menyimpan foto sebagai `photoDataUrl` dan koordinat latitude/longitude.
-- Backup JSON berisi packages, deliveryHistory, settings; format `gesit-local-backup`, versi 1.
-- PWA memakai vite-plugin-pwa dan GitHub Pages.
-- OCR Tesseract.js dimuat dari CDN, sehingga tidak sepenuhnya offline pada pemakaian awal.
-- Barcode memakai BarcodeDetector browser, dukungannya bergantung pada browser/perangkat.
-- Build dan TypeScript check pada GitHub Actions berhasil pada commit `9aef2df7515f6d5ececb3d9a388029fc4d025286`.
+- Backup JSON format `gesit-local-backup`, versi 1.
+- PWA menggunakan vite-plugin-pwa dan GitHub Pages.
+- OCR Tesseract.js dimuat dari CDN; pemuatan awal memerlukan internet.
+- BarcodeDetector bergantung pada dukungan browser/perangkat.
+- Data disimpan lokal. Belum ada login atau sinkronisasi cloud.
 
-## Temuan audit — perlu ditangani
+## Pekerjaan Phase 0
 
-### P0 — integritas backup dan restore
+### Implementasi dan pemeriksaan kode
 
-1. `importDatabase` memakai `bulkPut`; perilakunya merge/upsert, bukan replace database.
-2. Validasi hanya memeriksa sebagian field paket. Riwayat dan settings belum divalidasi secara mendalam.
-3. Relasi `deliveryHistory.packageId` belum diperiksa terhadap paket yang tersedia.
-4. Tidak ada preview jumlah record dan pilihan mode Merge/Replace.
-5. Tidak ada metadata backup seperti `backupId`, `schemaVersion`, checksum, atau identitas perangkat.
-6. Penggantian foto dan ukuran backup besar perlu diuji pada perangkat Android nyata.
+- [x] Menambahkan `package-lock.json`.
+- [x] Mengubah CI ke `npm ci`.
+- [x] Menambahkan automated test menggunakan Vitest dan fake-indexeddb.
+- [x] Memisahkan validasi backup dari UI.
+- [x] Memvalidasi struktur paket, riwayat, pengaturan, ID duplikat, koordinat, dan relasi riwayat ke paket.
+- [x] Menambahkan preview jumlah record.
+- [x] Menyediakan mode Merge dan Replace.
+- [x] Menjalankan restore dalam transaksi IndexedDB.
+- [x] Mempertahankan format backup v1 lama tanpa mewajibkan metadata tambahan.
+- [x] Memvalidasi metadata schema/backup ID jika metadata opsional tersebut tersedia.
+- [x] Mempertahankan nama database `GESIT_LITE_DB`.
+- [x] Mempertahankan versi produk GESIT v1.0 selama Phase 1 belum dimulai.
 
-### P0 — keamanan dan pemisahan data
+### Automated test dan CI
 
-1. Belum ada identitas akun atau isolasi data per akun.
-2. Belum ada sinkronisasi cloud. Data hanya tersimpan di browser/perangkat.
-3. Logout/transfer akun belum relevan karena autentikasi belum dibuat; harus dirancang sebelum fitur akun diwajibkan.
-4. Jangan mengganti nama database `GESIT_LITE_DB` atau menghapus store tanpa migrasi eksplisit.
+Test mencakup:
+- Export ketiga object store.
+- Preview tanpa mengubah database.
+- Merge mempertahankan data lokal yang tidak bertabrakan.
+- Replace mengganti isi ketiga store.
+- Penolakan riwayat orphan sebelum perubahan database.
+- Penolakan ID paket duplikat dan koordinat tidak valid.
+- Penolakan format backup yang tidak didukung.
+- Penerimaan backup v1 lama tanpa metadata opsional.
+- Penolakan schema metadata yang tidak didukung.
 
-### P1 — stabilitas dan kualitas
+CI menjalankan instalasi dependency, automated test, typecheck, dan production build. Deployment GitHub Pages juga memiliki workflow terpisah.
 
-1. Belum ditemukan test suite otomatis dalam struktur proyek saat audit.
-2. Tidak ada `package-lock.json`; instalasi CI memakai `npm install`, sehingga dependency resolution belum sepenuhnya terkunci.
-3. OCR membutuhkan unduhan library dari CDN.
-4. BarcodeDetector tidak tersedia di semua browser.
-5. Belum ada pengujian terotomasi untuk offline, storage penuh, force-close, restore rusak, dan perangkat Android fisik.
+## Pengujian yang masih wajib dilakukan di Android
 
-## Urutan perbaikan Phase 0
-
-- [ ] Tambahkan lockfile dan ubah CI ke instalasi reproducible (`npm ci`).
-- [ ] Pisahkan validasi backup dari UI dan validasi seluruh entity.
-- [ ] Tetapkan mode Merge dan Replace dengan konfirmasi eksplisit.
-- [ ] Jalankan restore dalam transaksi atomik; Replace harus menghapus isi store yang ditargetkan hanya setelah validasi dan konfirmasi.
-- [ ] Validasi referensi riwayat terhadap paket; tentukan kebijakan riwayat orphan.
-- [ ] Tambahkan metadata schema backup dan strategi migrasi format.
-- [ ] Tambahkan unit test untuk export/import, data rusak, ID duplikat, dan relasi.
-- [ ] Uji PWA offline, update service worker, storage terbatas, dan pemulihan pada Android.
-- [ ] Pertahankan database `GESIT_LITE_DB` untuk kompatibilitas data lama.
-- [ ] Selaraskan versi produk ke `v1.0` selama Phase 1 belum selesai.
+- [ ] Membuka PWA hasil deployment dan memeriksa tampilan dasar.
+- [ ] Membuat paket, mengubah status, dan memastikan data bertahan setelah aplikasi ditutup.
+- [ ] Mengekspor backup dan memastikan file JSON dapat dibuka.
+- [ ] Menguji Merge tanpa menghilangkan data lokal yang tidak ada di backup.
+- [ ] Menguji Replace setelah backup lokal aman disimpan.
+- [ ] Menguji file JSON rusak dan memastikan database tidak berubah.
+- [ ] Mematikan internet dan membuka kembali PWA.
+- [ ] Force-close aplikasi lalu membuka kembali dan memeriksa data.
+- [ ] Memastikan foto dan koordinat ikut terbawa dalam backup/restore.
+- [ ] Memeriksa ikon aplikasi setelah pembaruan PWA.
 
 ## Gerbang kelulusan Phase 0
 
-Phase 0 baru dinyatakan selesai jika:
-- Build dan typecheck lulus.
-- Backup lama versi 1 masih bisa dibaca.
-- Merge dan Replace berfungsi sesuai definisi.
-- Backup invalid tidak mengubah database.
-- Restore valid mempertahankan semua record dan relasi.
-- Tes otomatis tersedia dan lulus.
-- Uji offline dan pemulihan data dasar lulus.
+Phase 0 belum dinyatakan selesai sampai pengujian Android di atas dilakukan. Tes simulasi IndexedDB dan keberhasilan GitHub Actions bukan pengganti pengujian perangkat fisik.
 
-## Batas audit
+## Batasan yang diketahui
 
-Audit ini berbasis pemeriksaan kode dan konfigurasi repositori. Pengujian fisik di perangkat Android, simulasi storage penuh, serta pengujian lintas-browser belum dilakukan dan tidak boleh dianggap lulus.
+- Data lokal dapat hilang jika data situs/browser dihapus atau perangkat rusak.
+- OCR memerlukan koneksi internet saat library belum tersedia di cache.
+- Dukungan BarcodeDetector tidak merata.
+- Pengujian storage penuh, pembaruan service worker lintas versi, dan lintas-browser belum dilakukan.
+
+Setelah seluruh gerbang Phase 0 lulus, Phase 1 berfokus pada Smart Package Management. Versi produk tetap **v1.0** sampai memasuki Phase 2.
