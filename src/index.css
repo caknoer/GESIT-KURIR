@@ -588,3 +588,31 @@ button:focus-visible, a:focus-visible {
   background:linear-gradient(135deg,#2563eb,#1d4ed8);
   color:#fff;
 }
+
+
+/* Recipient controls and database card visual alignment */
+.recipient-tools { display:flex; justify-content:flex-end; align-items:center; gap:11px; margin-top:12px; }
+.recipient-tools .recipient-tool, .recipient-tools .recipient-tool-search {
+  width:54px; height:54px; min-width:54px; border-radius:17px;
+  color:#1d4ed8; background:linear-gradient(145deg,#fff, #e5efff);
+  border:1px solid rgba(96,145,220,.3);
+  box-shadow:0 8px 18px rgba(37,83,150,.12),inset 0 1px 0 #fff;
+}
+.recipient-tools .recipient-tool svg, .recipient-tools .recipient-tool-search svg { width:25px; height:25px; stroke-width:2.2; }
+.recipient-tools .recipient-tool.is-active { color:#fff; background:linear-gradient(135deg,#1d4ed8,#3b82f6); }
+.dark .recipient-tools .recipient-tool, .dark .recipient-tools .recipient-tool-search {
+  color:#bfdbfe; background:linear-gradient(145deg,#263e60,#1b2d48);
+  border-color:rgba(125,170,230,.25); box-shadow:0 8px 18px rgba(0,0,0,.2);
+}
+.dark .recipient-tools .recipient-tool.is-active { color:#fff; background:linear-gradient(135deg,#1d4ed8,#3b82f6); }
+.home-database-card { padding:15px; }
+.home-database-card .home-wishlist-heading { padding-bottom:12px; }
+.home-database-count { display:flex; align-items:baseline; gap:9px; padding:3px 2px 12px; }
+.home-database-count strong { font-size:36px; line-height:1; font-weight:950; color:#fff; }
+.home-database-count span { font-size:12px; font-weight:700; color:rgba(255,255,255,.7); }
+.home-database-meta { display:flex; align-items:center; justify-content:space-between; gap:10px; border-top:1px solid rgba(255,255,255,.17); padding-top:12px; color:rgba(255,255,255,.72); font-size:10px; }
+.home-database-meta button { display:flex; align-items:center; gap:5px; color:#fca5a5; font-size:11px; white-space:nowrap; }
+.home-database-meta button b { color:#fca5a5; }
+.prayer-header-link.is-subuh { color:#fb923c !important; }
+.news-refresh-button { width:42px; height:42px; border-radius:13px; }
+.news-refresh-button svg { width:20px; height:20px; }
