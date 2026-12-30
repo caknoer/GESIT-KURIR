@@ -63,8 +63,8 @@ function validateBackup(payload: unknown) {
 
 export async function exportDatabase() {
   const [packages, deliveryHistory, allSettings] = await Promise.all([db.packages.toArray(), db.deliveryHistory.toArray(), db.settings.toArray()]);
-  // Authentication and lockout metadata must never be exported into portable backup files.
-  const settings = allSettings.filter(item => item.key !== 'local_auth_v1' && item.key !== 'local_auth_lockout_v1');
+  // Authentication, lockout, and device-bound biometric metadata must never enter portable backups.
+  const settings = allSettings.filter(item => !['local_auth_v1', 'local_auth_lockout_v1', 'local_auth_biometric_v1'].includes(item.key));
   return {
     app: 'GESIT', format: 'gesit-local-backup', version: 1, schemaVersion: 1,
     backupId: crypto.randomUUID(), exportedAt: new Date().toISOString(),
@@ -80,10 +80,10 @@ export async function importDatabase(payload: unknown, mode: RestoreMode = 'merg
   const data = validateBackup(payload);
   await db.transaction('rw', db.packages, db.deliveryHistory, db.settings, async () => {
     const protectedSettings = (await db.settings.toArray()).filter(item =>
-      item.key === 'local_auth_v1' || item.key === 'local_auth_lockout_v1'
+      item.key === 'local_auth_v1' || item.key === 'local_auth_lockout_v1' || item.key === 'local_auth_biometric_v1'
     );
     const portableSettings = data.settings.filter(item =>
-      item.key !== 'local_auth_v1' && item.key !== 'local_auth_lockout_v1'
+      !['local_auth_v1', 'local_auth_lockout_v1', 'local_auth_biometric_v1'].includes(item.key)
     );
     if (mode === 'replace') {
       await Promise.all([db.packages.clear(), db.deliveryHistory.clear(), db.settings.clear()]);
