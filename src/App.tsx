@@ -450,7 +450,7 @@ function App() {
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
         </section>
-        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT PWA v1.2.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
+        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT PWA v1.0 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
       </main>
 
       {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowForm(false)}>
