@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { db } from './db';
+import { isBiometricAvailable, readBiometricRecord, registerBiometric, removeBiometric, verifyBiometric } from './biometric';
 import {
   addTotpToAuth, authenticatorUri, createLocalAuth, generateTotpSecret,
   verifyLocalAuth, verifyTotpCode, type LocalAuthRecord
@@ -65,6 +66,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [showSetup, setShowSetup] = useState(false);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [hasBiometric, setHasBiometric] = useState(false);
+  const [biometricModal, setBiometricModal] = useState(false);
+  const [biometricPassword, setBiometricPassword] = useState('');
+  const [biometricOtp, setBiometricOtp] = useState('');
+  const [biometricBusy, setBiometricBusy] = useState(false);
 
   useEffect(() => {
     const lock = () => {
@@ -73,7 +80,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       setPassword('');
       setOtp('');
     };
+    const openBiometric = () => { setBiometricPassword(''); setBiometricOtp(''); setError(''); setBiometricModal(true); };
     window.addEventListener('gesit:lock', lock);
+    window.addEventListener('gesit:biometric-enroll', openBiometric);
+    void Promise.all([isBiometricAvailable(), readBiometricRecord()]).then(([available, saved]) => {
+      setBiometricAvailable(available); setHasBiometric(!!saved);
+    }).catch(() => { setBiometricAvailable(false); setHasBiometric(false); });
     let alive = true;
     void Promise.all([readAuth(), readLoginThrottle()]).then(([value, throttle]) => {
       if (alive) {
@@ -89,7 +101,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     }).catch(e => { if (alive) { setError(e instanceof Error ? e.message : 'Gagal membaca akun.'); setLoading(false); } });
-    return () => { alive = false; window.removeEventListener('gesit:lock', lock); };
+    return () => { alive = false; window.removeEventListener('gesit:lock', lock); window.removeEventListener('gesit:biometric-enroll', openBiometric); };
   }, []);
 
   useEffect(() => {
@@ -168,6 +180,42 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     finally { setBusy(false); }
   }
 
+  async function enableBiometric(e: FormEvent) {
+    e.preventDefault();
+    if (!account) return;
+    setBiometricBusy(true); setError('');
+    try {
+      const valid = await verifyLocalAuth(account, biometricPassword, biometricOtp);
+      if (!valid) { setError(account.totp ? 'Password atau kode authenticator salah.' : 'Password tidak cocok.'); return; }
+      await registerBiometric(account.username);
+      setHasBiometric(true); setBiometricModal(false); setBiometricPassword(''); setBiometricOtp('');
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Biometrik gagal diaktifkan.');
+    } finally { setBiometricBusy(false); }
+  }
+
+  async function loginWithBiometric() {
+    if (busy || !hasBiometric) return;
+    setBusy(true); setError('');
+    try {
+      if (await verifyBiometric()) {
+        await db.settings.delete(LOCKOUT_KEY);
+        unlockSession(); setPassword(''); setOtp('');
+      } else setError('Verifikasi biometrik gagal. Gunakan password untuk masuk.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Biometrik gagal. Gunakan password untuk masuk.');
+    } finally { setBusy(false); }
+  }
+
+  async function disableBiometric() {
+    setBiometricBusy(true); setError('');
+    try {
+      await removeBiometric(); setHasBiometric(false); setBiometricModal(false);
+    } catch { setError('Biometrik gagal dinonaktifkan.'); }
+    finally { setBiometricBusy(false); }
+  }
+
   async function login(e: FormEvent) {
     e.preventDefault(); if (!account) return;
     setBusy(true); setError('');
@@ -227,8 +275,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </label>}
           {lockoutSeconds > 0 && <p className="gesit-auth-error">Terlalu banyak percobaan. Aplikasi terkunci sementara. Coba lagi dalam {lockoutSeconds} detik.</p>}
           {error && <p className="gesit-auth-error">{error}</p>}
-          <button className="gesit-auth-primary" disabled={busy || !password || (!!account.totp && otp.length!==6)}>{busy?'Memverifikasi...':'Masuk'}</button>
+          <button className="gesit-auth-primary" disabled={busy || !password || (!!account.totp && otp.length!==6)}>{busy?'Memverifikasi...':'Masuk dengan password'}</button>
         </form>
+        {hasBiometric && <button type="button" className="gesit-auth-secondary" disabled={busy} onClick={()=>void loginWithBiometric()}>Masuk dengan biometrik</button>}
       </> : <>
         <h1>Buat akun lokal</h1>
         <p className="gesit-auth-description">Akun ini hanya berlaku di perangkat ini. Tidak ada server dan tidak ada sinkronisasi cloud.</p>
@@ -246,6 +295,22 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <button className="gesit-auth-primary" disabled={busy}>{busy?'Membuat akun...':'Buat akun dan lanjut'}</button>
         </form>
       </>}
+      {biometricModal && <div className="gesit-auth-screen" style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(0,0,0,.72)',padding:16}}>
+        <div className="gesit-auth-card">
+          <div className="gesit-auth-mark">GESIT</div>
+          <h1>Pengaturan biometrik</h1>
+          {!biometricAvailable ? <p className="gesit-auth-description">WebAuthn tidak tersedia di browser atau perangkat ini. Pastikan GESIT dibuka melalui HTTPS dan browser mendukung autentikator perangkat.</p> :
+            hasBiometric ? <><p className="gesit-auth-description">Biometrik sudah terdaftar pada perangkat ini. Kamu bisa menghapus pendaftaran kapan saja.</p><button type="button" className="gesit-auth-primary" disabled={biometricBusy} onClick={()=>void disableBiometric()}>{biometricBusy?'Memproses...':'Nonaktifkan biometrik'}</button></> :
+            <form onSubmit={enableBiometric}>
+              <p className="gesit-auth-description">Verifikasi password terlebih dahulu, lalu Android akan meminta sidik jari, wajah, atau kunci layar. Pendaftaran hanya berlaku pada perangkat dan browser ini.</p>
+              <label className="gesit-auth-label">Password akun<input className="gesit-auth-input" type="password" autoComplete="current-password" value={biometricPassword} onChange={e=>setBiometricPassword(e.target.value)} placeholder="Masukkan password"/></label>
+              {account?.totp && <label className="gesit-auth-label">Kode authenticator<input className="gesit-auth-input" inputMode="numeric" maxLength={6} value={biometricOtp} onChange={e=>setBiometricOtp(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="6 digit"/></label>}
+              <button className="gesit-auth-primary" disabled={biometricBusy || !biometricPassword || (!!account?.totp && biometricOtp.length!==6)}>{biometricBusy?'Menyiapkan...':'Daftarkan biometrik'}</button>
+            </form>}
+          {error && <p className="gesit-auth-error">{error}</p>}
+          <button type="button" className="gesit-auth-secondary" disabled={biometricBusy} onClick={()=>{setBiometricModal(false);setError('');}}>Tutup</button>
+        </div>
+      </div>}
       <p className="gesit-auth-footnote">Lokal di perangkat · Backup tetap tanggung jawab pengguna</p>
     </div>
   </div>;
