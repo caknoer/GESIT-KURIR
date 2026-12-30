@@ -94,9 +94,13 @@ Pengelompokan membantu persiapan wilayah, tetapi belum menghitung rute tercepat 
 - Authenticator TOTP 6 digit dapat diaktifkan saat pembuatan akun.
 - Secret TOTP dienkripsi menggunakan kunci turunan password.
 - Aplikasi dapat dikunci kembali dari tombol kunci di header.
-- Biometrik/WebAuthn dan enkripsi menyeluruh database penerima belum diimplementasikan.
+- Login biometrik/WebAuthn dapat didaftarkan dari menu **Lainnya → Biometrik** setelah verifikasi password dan TOTP (jika aktif).
+- Login biometrik menggunakan platform authenticator perangkat melalui WebAuthn dan verifikasi tanda tangan kunci publik secara lokal.
+- Pendaftaran biometrik terikat pada perangkat, browser, dan origin GESIT ini; tidak ikut dipindahkan melalui backup.
+- Login password tetap tersedia sebagai metode cadangan.
+- Ketersediaan biometrik bergantung pada dukungan WebAuthn, HTTPS, browser, serta autentikator perangkat Android.
 
-**Batas keamanan saat ini:** kunci akun melindungi akses melalui antarmuka aplikasi, tetapi data paket yang sudah tersimpan di IndexedDB belum dienkripsi saat tersimpan. Jangan menganggap akun lokal ini setara dengan akun server atau perlindungan data perangkat penuh.
+**Batas keamanan saat ini:** kunci akun dan biometrik melindungi akses melalui antarmuka aplikasi, tetapi data paket yang sudah tersimpan di IndexedDB belum dienkripsi saat tersimpan. Verifikasi biometrik dilakukan lokal pada browser/perangkat yang sama dan bukan pengganti enkripsi database. Jangan menganggap akun lokal ini setara dengan akun server atau perlindungan data perangkat penuh.
 
 ### 7. Backup dan pemulihan
 
@@ -107,7 +111,7 @@ Pengelompokan membantu persiapan wilayah, tetapi belum menghitung rute tercepat 
 - Restore menerima backup terenkripsi maupun format JSON lama yang belum dienkripsi.
 - Memeriksa struktur dan relasi data sebelum pemulihan.
 - Mendukung mode **Merge** atau **Replace**.
-- Metadata akun lokal dan pembatasan login tidak ikut diekspor dan dipertahankan saat mode Replace.
+- Metadata akun lokal, pembatasan login, dan kredensial biometrik perangkat tidak ikut diekspor dan dipertahankan saat mode Replace.
 
 **Penting:** password backup tidak dapat dipulihkan jika hilang. Simpan terpisah dari file backup. File backup JSON lama tetap dapat dipulihkan, tetapi tidak memiliki perlindungan enkripsi. Backup terenkripsi tidak berarti database aktif di IndexedDB ikut terenkripsi. Buat salinan cadangan secara berkala.
 
@@ -253,7 +257,7 @@ Fokus: keamanan lokal tanpa biaya server dan tanpa ketergantungan cloud.
 
 - Akun lokal dengan username dan password.
 - Authenticator TOTP.
-- Penguncian aplikasi dan evaluasi biometrik/WebAuthn.
+- Penguncian aplikasi dan login biometrik/WebAuthn lokal tanpa server.
 - Enkripsi data lokal dan penguatan pemulihan akun.
 - Backup lokal yang aman dan kompatibel.
 
