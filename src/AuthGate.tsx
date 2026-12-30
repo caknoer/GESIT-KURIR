@@ -61,15 +61,38 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [setupRecord, setSetupRecord] = useState<LocalAuthRecord | null>(null);
   const [setupOtp, setSetupOtp] = useState('');
   const [showSetup, setShowSetup] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
 
   useEffect(() => {
     const lock = () => { setUnlocked(false); setPassword(''); setOtp(''); };
     window.addEventListener('gesit:lock', lock);
     let alive = true;
-    void readAuth().then(value => { if (alive) { setAccount(value); setUsername(value?.username ?? ''); setLoading(false); } })
-      .catch(e => { if (alive) { setError(e instanceof Error ? e.message : 'Gagal membaca akun.'); setLoading(false); } });
+    void Promise.all([readAuth(), readLoginThrottle()]).then(([value, throttle]) => {
+      if (alive) {
+        setAccount(value);
+        setUsername(value?.username ?? '');
+        setLockedUntil(throttle.lockedUntil);
+        setLoading(false);
+      }
+    }).catch(e => { if (alive) { setError(e instanceof Error ? e.message : 'Gagal membaca akun.'); setLoading(false); } });
     return () => { alive = false; window.removeEventListener('gesit:lock', lock); };
   }, []);
+
+  useEffect(() => {
+    if (!lockedUntil) { setLockoutSeconds(0); return; }
+    const updateCountdown = () => {
+      const remaining = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setLockoutSeconds(remaining);
+      if (remaining === 0) {
+        setLockedUntil(0);
+        setError('Waktu penguncian selesai. Silakan masuk kembali.');
+      }
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 250);
+    return () => window.clearInterval(timer);
+  }, [lockedUntil]);
 
   async function register(e: FormEvent) {
     e.preventDefault(); setError('');
@@ -115,15 +138,17 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       const throttle = await readLoginThrottle();
       if (throttle.lockedUntil > Date.now()) {
         const seconds = Math.ceil((throttle.lockedUntil - Date.now()) / 1000);
-        setError(`Terlalu banyak percobaan. Coba lagi dalam ${seconds} detik.`);
+        setLockedUntil(throttle.lockedUntil);
+        setError('');
         return;
       }
       const usernameMatches = username.trim().toLocaleLowerCase('id-ID') === account.username.trim().toLocaleLowerCase('id-ID');
       const passwordMatches = usernameMatches && await verifyLocalAuth(account, password, otp);
       if (!passwordMatches) {
-        const lockedUntil = await recordLoginFailure();
-        setError(lockedUntil > Date.now()
-          ? `5 percobaan gagal. Aplikasi dikunci sementara selama ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`
+        const nextLockedUntil = await recordLoginFailure();
+        if (nextLockedUntil > Date.now()) setLockedUntil(nextLockedUntil);
+        setError(nextLockedUntil > Date.now()
+          ? ''
           : (!usernameMatches ? 'Username tidak cocok dengan akun lokal di perangkat ini.' : (account.totp ? 'Password atau kode authenticator salah.' : 'Password tidak cocok dengan akun lokal ini.')));
         return;
       }
@@ -164,6 +189,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           {account.totp && <label className="gesit-auth-label">Kode authenticator
             <input className="gesit-auth-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="6 digit"/>
           </label>}
+          {lockoutSeconds > 0 && <p className="gesit-auth-error">Terlalu banyak percobaan. Aplikasi terkunci sementara. Coba lagi dalam {lockoutSeconds} detik.</p>}
           {error && <p className="gesit-auth-error">{error}</p>}
           <button className="gesit-auth-primary" disabled={busy || !password || (!!account.totp && otp.length!==6)}>{busy?'Memverifikasi...':'Masuk'}</button>
         </form>
