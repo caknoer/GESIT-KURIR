@@ -243,7 +243,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (loading) return <div className="gesit-auth-screen"><div className="gesit-auth-card">Memeriksa akun lokal GESIT...</div></div>;
-  if (unlocked) return <>{children}</>;
+  if (unlocked && !biometricModal) return <>{children}</>;
 
   return <div className="gesit-auth-screen">
     <div className="gesit-auth-card">
