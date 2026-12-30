@@ -74,6 +74,20 @@ describe('GESIT backup and restore', () => {
     expect(() => inspectBackup(invalidCoordinates)).toThrow(/Latitude di luar batas/);
   });
 
+  it('accepts legacy version-1 backups without newer optional metadata', async () => {
+    const legacy = backup();
+    expect('schemaVersion' in legacy).toBe(false);
+    expect('backupId' in legacy).toBe(false);
+    expect(inspectBackup(legacy)).toEqual({ packages: 1, deliveryHistory: 1, settings: 1 });
+    await importDatabase(legacy, 'replace');
+    expect((await db.packages.toArray()).map(x => x.id)).toEqual(['p1']);
+  });
+
+  it('rejects unsupported optional schema metadata', async () => {
+    const invalid = { ...backup(), schemaVersion: 2 };
+    expect(() => inspectBackup(invalid)).toThrow(/Schema backup tidak didukung/);
+  });
+
   it('rejects an unsupported backup format', async () => {
     expect(() => inspectBackup({ app: 'OTHER', version: 9 })).toThrow(/Format backup/);
   });
