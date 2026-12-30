@@ -4,7 +4,10 @@ export interface DeliveryPackage {
   id: string;
   recipient: string;
   phone: string;
+  trackingNumber?: string;
   address: string;
+  village?: string;
+  hamlet?: string;
   notes: string;
   photoDataUrl?: string;
   latitude?: number;

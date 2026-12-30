@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus } from 'lucide-react';
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle2, ClipboardList, Clock3, MapPin, Package, Plus, Search, Truck, X, AlertCircle, Trash2, Camera, ImagePlus, MessageCircle, Phone, Sun, Moon, Layers } from 'lucide-react';
 import { db, exportDatabase, importDatabase } from './db';
 import type { DeliveryPackage, PackageStatus } from './types';
+
+declare global {
+  interface Window {
+    BarcodeDetector?: new (options?: { formats?: string[] }) => { detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>> };
+    Tesseract?: { createWorker(language: string): Promise<{ recognize(image: File): Promise<{ data: { text: string } }>; terminate(): Promise<void> }> };
+  }
+}
 
 type Filter = 'all' | PackageStatus;
 const statusText: Record<PackageStatus, string> = { pending: 'Belum diantar', success: 'Berhasil', failed: 'Gagal' };
@@ -39,8 +46,18 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [recipient, setRecipient] = useState('');
   const [phone, setPhone] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanStatus, setScanStatus] = useState('Menyiapkan kamera...');
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrText, setOcrText] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [village, setVillage] = useState('');
+  const [hamlet, setHamlet] = useState('');
+  const [groupBy, setGroupBy] = useState<'village' | 'hamlet'>('village');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [themeReady, setThemeReady] = useState(false);
   const [photo, setPhoto] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [latitude, setLatitude] = useState<number | undefined>();
@@ -50,9 +67,22 @@ function App() {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
+  const ocrRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   async function refresh() { setPackages(await db.packages.orderBy('createdAt').reverse().toArray()); }
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    void db.settings.get('theme').then(setting => {
+      if (setting?.value === 'dark' || setting?.value === 'light') setTheme(setting.value);
+      setThemeReady(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (!themeReady) return;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    void db.settings.put({ key: 'theme', value: theme });
+  }, [theme, themeReady]);
 
   const counts = useMemo(() => ({
     all: packages.length,
@@ -64,9 +94,108 @@ function App() {
   const visible = useMemo(() => packages.filter(p => {
     const matchesFilter = filter === 'all' || p.status === filter;
     const q = search.trim().toLocaleLowerCase('id-ID');
-    const matchesSearch = !q || [p.recipient, p.phone, p.address, p.notes].some(v => v.toLocaleLowerCase('id-ID').includes(q));
+    const matchesSearch = !q || [p.recipient, p.phone, p.trackingNumber || '', p.address, p.village || '', p.hamlet || '', p.notes].some(v => v.toLocaleLowerCase('id-ID').includes(q));
     return matchesFilter && matchesSearch;
   }), [packages, filter, search]);
+
+  const groupedVisible = useMemo(() => {
+    const groups = new Map<string, DeliveryPackage[]>();
+    const sorted = [...visible].sort((a, b) => {
+      const areaA = (groupBy === 'village' ? a.village : `${a.village || 'Desa belum diisi'} / ${a.hamlet || 'Dusun belum diisi'}`) || 'Wilayah belum diisi';
+      const areaB = (groupBy === 'village' ? b.village : `${b.village || 'Desa belum diisi'} / ${b.hamlet || 'Dusun belum diisi'}`) || 'Wilayah belum diisi';
+      return areaA.localeCompare(areaB, 'id') || a.recipient.localeCompare(b.recipient, 'id');
+    });
+    for (const item of sorted) {
+      const key = groupBy === 'village'
+        ? (item.village?.trim() || 'Desa belum diisi')
+        : `${item.village?.trim() || 'Desa belum diisi'} / ${item.hamlet?.trim() || 'Dusun belum diisi'}`;
+      groups.set(key, [...(groups.get(key) || []), item]);
+    }
+    return [...groups.entries()];
+  }, [visible, groupBy]);
+
+  function whatsappUrl(phoneNumber: string) {
+    let digits = phoneNumber.replace(/\D/g, '');
+    if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+    if (!digits.startsWith('62')) digits = '62' + digits;
+    return `https://wa.me/${digits}`;
+  }
+
+
+  useEffect(() => {
+    if (!scanOpen) return;
+    let stream: MediaStream | undefined;
+    let active = true;
+    let timer: number | undefined;
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Browser tidak mendukung akses kamera.');
+        if (!window.BarcodeDetector) throw new Error('Pemindai barcode belum didukung browser ini. Gunakan Chrome terbaru.');
+        const detector = new window.BarcodeDetector({ formats: ['code_128', 'qr_code'] });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (!active || !videoRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        setScanStatus('Arahkan barcode atau QR ke dalam bingkai.');
+        timer = window.setInterval(async () => {
+          if (!active || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            const value = codes[0]?.rawValue?.trim();
+            if (value) { setTrackingNumber(value); setScanStatus('Kode terbaca: ' + value); setScanOpen(false); }
+          } catch { /* frame belum siap */ }
+        }, 650);
+      } catch (error) { setScanStatus(error instanceof Error ? error.message : 'Kamera gagal dibuka.'); }
+    })();
+    return () => { active = false; if (timer) window.clearInterval(timer); stream?.getTracks().forEach(track => track.stop()); };
+  }, [scanOpen]);
+
+  async function scanLabel(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setOcrBusy(true);
+    setOcrText('');
+    try {
+      if (file.size > 15 * 1024 * 1024) throw new Error('Foto label maksimal 15 MB.');
+      if (!window.Tesseract) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('Gagal memuat mesin OCR. Periksa koneksi internet lalu coba lagi.'));
+          document.head.appendChild(script);
+        });
+      }
+      if (!window.Tesseract) throw new Error('Mesin OCR tidak tersedia.');
+      const worker = await window.Tesseract.createWorker('ind+eng');
+      try {
+        const result = await worker.recognize(file);
+        const raw = result.data.text.trim();
+        setOcrText(raw);
+        const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        const phoneMatch = raw.match(/(?:\+?62|0)8[1-9][0-9\s-]{7,13}/);
+        const trackingMatch = raw.match(/\b[A-Z0-9]{10,18}\b/i);
+        const getAfter = (labels: string[]) => {
+          const index = lines.findIndex(line => labels.some(label => new RegExp('^\\s*' + label + '\\s*[:：-]?', 'i').test(line)));
+          if (index < 0) return '';
+          return lines[index].replace(new RegExp('^\\s*(?:' + labels.join('|') + ')\\s*[:：-]?\\s*', 'i'), '').trim() || lines[index + 1] || '';
+        };
+        const name = getAfter(['penerima', 'consignee', 'receiver', 'nama']);
+        const addressValue = getAfter(['alamat', 'address']);
+        const villageValue = getAfter(['desa', 'kelurahan']);
+        const hamletValue = getAfter(['dusun', 'kampung']);
+        if (name) setRecipient(name);
+        if (phoneMatch) setPhone(phoneMatch[0].replace(/\s+/g, ''));
+        if (trackingMatch) setTrackingNumber(trackingMatch[0]);
+        if (addressValue) setAddress(addressValue);
+        else if (raw) setAddress(previous => previous || raw);
+        if (villageValue) setVillage(villageValue);
+        if (hamletValue) setHamlet(hamletValue);
+        setNotice('OCR selesai. Periksa semua kolom sebelum menyimpan.');
+      } finally { await worker.terminate(); }
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Gagal membaca label.'); }
+    finally { setOcrBusy(false); e.target.value = ''; window.setTimeout(() => setNotice(''), 5000); }
+  }
 
   async function choosePhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -149,15 +278,15 @@ function App() {
     if (!recipient.trim() || !address.trim()) return;
     const now = new Date().toISOString();
     const item: DeliveryPackage = {
-      id: newId(), recipient: recipient.trim(), phone: phone.trim(), address: address.trim(),
-      notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending',
+      id: newId(), recipient: recipient.trim(), phone: phone.trim(), trackingNumber: trackingNumber.trim(), address: address.trim(),
+      village: village.trim(), hamlet: hamlet.trim(), notes: notes.trim(), photoDataUrl: photo || undefined, latitude, longitude, status: 'pending',
       createdAt: now, updatedAt: now, deliveredAt: null
     };
     await db.transaction('rw', db.packages, db.deliveryHistory, async () => {
       await db.packages.add(item);
       await db.deliveryHistory.add({ id: newId(), packageId: item.id, status: 'pending', changedAt: now });
     });
-    setRecipient(''); setPhone(''); setAddress(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined); setShowForm(false);
+    setRecipient(''); setPhone(''); setTrackingNumber(''); setOcrText(''); setAddress(''); setVillage(''); setHamlet(''); setNotes(''); setPhoto(''); setLatitude(undefined); setLongitude(undefined); setShowForm(false);
     await refresh();
     setNotice('Paket berhasil ditambahkan.');
     window.setTimeout(() => setNotice(''), 2500);
@@ -190,7 +319,7 @@ function App() {
       const a = document.createElement('a');
       a.href = url; a.download = `GESIT-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click(); URL.revokeObjectURL(url);
-      setNotice('Backup berhasil dibuat, termasuk foto rumah.');
+      setNotice('Backup berhasil dibuat, termasuk foto dan titik koordinat.');
     } catch { setNotice('Gagal membuat backup.'); }
     finally { setBusy(false); window.setTimeout(() => setNotice(''), 3000); }
   }
@@ -215,7 +344,7 @@ function App() {
   const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-hidden bg-[#f4f6fa]">
+    <div className="app-shell min-h-screen min-w-0 overflow-x-hidden bg-[#f4f6fa]">
       <header className="bg-[#101827] text-white px-4 sm:px-5 pt-6 sm:pt-7 pb-7 sm:pb-8 rounded-b-[24px] sm:rounded-b-[28px]">
         <div className="max-w-2xl mx-auto min-w-0">
           <div className="flex items-center justify-between gap-3">
@@ -224,7 +353,7 @@ function App() {
               <div className="text-[11px] font-semibold tracking-[.18em] text-slate-300 mt-2">GAYA ELIT, KERJA SULIT</div>
               <div className="text-xs text-slate-400 mt-1">Kerjanya Gesit, Hidup Nggak Makin Sulit.</div>
             </div>
-            <div className="w-11 h-11 shrink-0 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div>
+            <div className="flex items-center gap-2 shrink-0"><button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Aktifkan mode malam' : 'Aktifkan mode siang'} className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">{theme === 'light' ? <Moon size={19}/> : <Sun size={19}/>}</button><div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center"><Truck size={23}/></div></div>
           </div>
           <div className="mt-5 text-xs sm:text-sm text-slate-300 capitalize">{today} <span className="text-slate-500">· Data contoh lokal</span></div>
           <h1 className="text-xl font-bold mt-2">Siap mengantar paket?</h1>
@@ -262,6 +391,7 @@ function App() {
             <h2 className="font-extrabold text-lg">Daftar paket</h2>
             <span className="text-xs text-slate-500 shrink-0">{visible.length} paket</span>
           </div>
+          <div className="flex flex-wrap items-center gap-2 mb-3"><label className="text-xs font-semibold text-slate-500 flex items-center gap-1"><Layers size={14}/> Kelompokkan:</label><select value={groupBy} onChange={e => setGroupBy(e.target.value as 'village' | 'hamlet')} className="field !w-auto !py-2 text-xs"><option value="village">Per desa</option><option value="hamlet">Per dusun</option></select></div>
           <div className="relative mb-3">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
             <input className="field pl-10" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari nama, nomor, atau alamat..."/>
@@ -277,15 +407,16 @@ function App() {
               <p className="text-sm text-slate-500 mt-1">{packages.length === 0 ? 'Tambahkan paket pertama untuk memulai.' : 'Coba kata kunci atau filter lain.'}</p>
               {packages.length === 0 && <button onClick={() => setShowForm(true)} className="btn-primary mt-4">Tambah paket pertama</button>}
             </div>
-          ) : <div className="space-y-3">
-            {visible.map(item => <article key={item.id} className="panel p-3 sm:p-4 min-w-0">
+          ) : <div className="space-y-4">
+            {groupedVisible.map(([groupName, groupItems]) => <section key={groupName} className="space-y-3"><div className="flex items-center justify-between px-1"><h3 className="font-bold text-sm text-slate-700">{groupName}</h3><span className="text-[11px] text-slate-400">{groupItems.length} paket</span></div>{groupItems.map(item => <article key={item.id} className="panel p-3 sm:p-4 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-bold text-[15px] break-words">{item.recipient}</div>
-                  {item.phone && <a href={`tel:${item.phone}`} className="text-xs text-blue-600 mt-1 inline-block">{item.phone}</a>}
+                  {item.trackingNumber && <div className="text-xs text-slate-500 mt-1">Resi: <span className="font-semibold">{item.trackingNumber}</span></div>}{item.phone && <div className="flex flex-wrap items-center gap-2 mt-1"><span className="text-xs text-slate-500">{item.phone}</span><a href={whatsappUrl(item.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-bold"><MessageCircle size={13}/> WhatsApp</a><a href={`tel:${item.phone.replace(/[^+\d]/g, '')}`} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 text-blue-700 px-2 py-1 text-[11px] font-bold"><Phone size={13}/> Telepon</a></div>}
                 </div>
                 <span className={`shrink-0 text-[10px] font-bold px-2 py-1.5 rounded-full whitespace-nowrap ${statusStyle[item.status]}`}>{statusText[item.status]}</span>
               </div>
+              {(item.village || item.hamlet) && <div className="text-xs text-slate-500 mt-2">{[item.hamlet, item.village].filter(Boolean).join(', ')}</div>}
               <div className="flex gap-2 mt-3 text-sm text-slate-600 min-w-0"><MapPin size={17} className="shrink-0 text-slate-400 mt-0.5"/><span className="whitespace-pre-wrap break-words min-w-0">{item.address}</span></div>
               {item.photoDataUrl && <div className="mt-3"><img src={item.photoDataUrl} alt={`Foto rumah penerima ${item.recipient}`} loading="lazy" className="house-photo" /></div>}
               {item.notes && <p className="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg p-2 break-words">{item.notes}</p>}
@@ -308,18 +439,18 @@ function App() {
                 <button onClick={() => void removePackage(item)} aria-label="Hapus paket" className="min-w-10 min-h-10 flex items-center justify-center text-slate-400 hover:text-rose-600"><Trash2 size={16}/></button>
               </div>
               {item.deliveredAt && <div className="text-[10px] text-slate-400 mt-2 flex items-center gap-1"><Clock3 size={12}/> Diperbarui {new Date(item.deliveredAt).toLocaleString('id-ID')}</div>}
-            </article>)}
+            </article>)}</section>)}
           </div>}
         </section>
 
         <section className="panel mt-5 sm:mt-6 p-3 sm:p-4">
           <div className="flex items-center gap-2 font-bold"><Archive size={18} className="text-blue-600"/> Pindahkan / pulihkan data</div>
-          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT Lite. Foto rumah ikut dipulihkan jika tersedia di backup.</p>
+          <p className="text-xs text-slate-500 mt-1">Impor backup JSON GESIT Lite. Foto rumah, koordinat GPS, desa, dan dusun ikut dipulihkan jika tersedia di backup.</p>
           <button onClick={() => fileRef.current?.click()} disabled={busy} className="btn-muted w-full mt-3 min-h-11 flex items-center justify-center gap-2"><ArrowUpFromLine size={17}/> Impor backup JSON</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void restoreBackup(e.target.files?.[0])}/>
           <p className="text-[11px] text-slate-400 mt-3">Data tersimpan di browser/perangkat ini. Buat backup rutin agar foto dan data paket tidak hilang.</p>
         </section>
-        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT Lite v1.1 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
+        <footer className="text-center text-[11px] text-slate-400 mt-7">GESIT Lite v1.2 · Kerjanya Gesit, Hidup Nggak Makin Sulit.</footer>
       </main>
 
       {showForm && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setShowForm(false)}>
@@ -329,9 +460,18 @@ function App() {
             <button onClick={() => setShowForm(false)} className="p-2 rounded-full bg-slate-100 shrink-0" aria-label="Tutup"><X size={18}/></button>
           </div>
           <form onSubmit={addPackage} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setScanOpen(true)} className="min-h-11 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center gap-2"><Camera size={16}/> Scan barcode / QR</button>
+              <input ref={ocrRef} type="file" accept="image/*" capture="environment" onChange={e => void scanLabel(e)} className="hidden"/>
+              <button type="button" disabled={ocrBusy} onClick={() => ocrRef.current?.click()} className="min-h-11 rounded-xl border border-violet-200 bg-violet-50 text-violet-700 text-xs font-bold flex items-center justify-center gap-2"><ImagePlus size={16}/> {ocrBusy ? 'Membaca label...' : 'Scan teks label'}</button>
+            </div>
+            <p className="text-[11px] text-slate-400">Barcode mengisi nomor resi. OCR mencoba membaca nama, nomor HP, alamat, desa, dan dusun. Hasil tetap perlu diperiksa.</p>
+            <label className="block text-sm font-semibold">Nomor resi<input value={trackingNumber} onChange={e => setTrackingNumber(e.target.value)} className="field mt-1.5" placeholder="Nomor resi / barcode"/></label>
+            {ocrText && <details className="rounded-xl bg-slate-50 p-3"><summary className="text-xs font-semibold cursor-pointer">Lihat teks OCR mentah</summary><pre className="text-xs whitespace-pre-wrap mt-2">{ocrText}</pre></details>}
             <label className="block text-sm font-semibold">Nama penerima <span className="text-rose-500">*</span><input autoFocus required value={recipient} onChange={e => setRecipient(e.target.value)} className="field mt-1.5" placeholder="Nama penerima"/></label>
             <label className="block text-sm font-semibold">Nomor HP<input value={phone} onChange={e => setPhone(e.target.value)} className="field mt-1.5" inputMode="tel" placeholder="08xxxxxxxxxx"/></label>
-            <label className="block text-sm font-semibold">Alamat <span className="text-rose-500">*</span><textarea required rows={3} value={address} onChange={e => setAddress(e.target.value)} className="field mt-1.5 resize-y" placeholder="Dusun, desa, patokan rumah..."/></label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><label className="block text-sm font-semibold">Desa<input value={village} onChange={e => setVillage(e.target.value)} className="field mt-1.5" placeholder="Nama desa"/></label><label className="block text-sm font-semibold">Dusun<input value={hamlet} onChange={e => setHamlet(e.target.value)} className="field mt-1.5" placeholder="Nama dusun"/></label></div>
+            <label className="block text-sm font-semibold">Alamat / patokan <span className="text-rose-500">*</span><textarea required rows={3} value={address} onChange={e => setAddress(e.target.value)} className="field mt-1.5 resize-y" placeholder="Nama jalan, nomor rumah, patokan..."/></label>
             <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><MapPin size={17} className="text-blue-600"/> Titik lokasi rumah <span className="text-xs font-normal text-slate-400">(opsional)</span></div>
               <p className="text-xs text-slate-500 mt-1">Rekam GPS saat berada di depan rumah penerima. Pastikan izin lokasi Chrome aktif.</p>
@@ -358,6 +498,11 @@ function App() {
             <button type="submit" disabled={photoBusy} className="btn-primary w-full min-h-12 flex items-center justify-center gap-2"><Plus size={18}/> Simpan paket</button>
           </form>
         </div>
+      </div>}
+      {scanOpen && <div className="fixed inset-0 z-[60] bg-slate-950/90 flex flex-col items-center justify-center p-4">
+        <div className="w-full max-w-md flex items-center justify-between text-white mb-4"><div className="font-bold">Scan barcode / QR</div><button onClick={() => setScanOpen(false)} aria-label="Tutup pemindai" className="p-2 rounded-full bg-white/10"><X/></button></div>
+        <div className="w-full max-w-md aspect-[4/5] rounded-2xl overflow-hidden bg-black relative"><video ref={videoRef} muted playsInline className="w-full h-full object-cover"/><div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-28 border-2 border-emerald-400 rounded-xl shadow-[0_0_0_999px_rgba(0,0,0,.25)]"/></div>
+        <p className="text-sm text-white text-center mt-4">{scanStatus}</p>
       </div>}
     </div>
   );

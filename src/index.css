@@ -31,3 +31,31 @@ input, textarea { font-size: 16px; }
   .panel { border-radius: 15px; }
   .btn-primary, .btn-muted { padding-left: 10px; padding-right: 10px; }
 }
+
+
+/* GESIT Lite v1.2 theme */
+.dark body { background: #0b1220; color: #e5e7eb; }
+.dark .app-shell { background: #0b1220; color: #e5e7eb; }
+.dark .panel { background: #131d2e; border-color: #263449; box-shadow: 0 4px 18px rgba(0,0,0,.16); }
+.dark .field { background: #0f1726; border-color: #334155; color: #e5e7eb; }
+.dark .field::placeholder { color: #8492a6; }
+.dark .btn-muted { background: #263449; color: #e2e8f0; }
+.dark .photo-picker { background: #111d30; border-color: #42536c; color: #e5e7eb; }
+.dark .bg-white { background-color: #131d2e !important; }
+.dark .bg-slate-50 { background-color: #182438 !important; }
+.dark .bg-slate-100 { background-color: #263449 !important; }
+.dark .text-slate-700, .dark .text-slate-600 { color: #d1d9e6 !important; }
+.dark .text-slate-500, .dark .text-slate-400 { color: #9aa9bd !important; }
+.dark .border-slate-100, .dark .border-slate-200 { border-color: #29384e !important; }
+.dark .bg-blue-50 { background-color: #142d50 !important; }
+.dark .text-blue-800 { color: #bfdbfe !important; }
+.dark .text-blue-700 { color: #93c5fd !important; }
+.dark .bg-emerald-50 { background-color: #12352f !important; }
+.dark .text-emerald-700 { color: #86efac !important; }
+.dark .bg-rose-50 { background-color: #3b1d2a !important; }
+.dark .text-rose-700 { color: #fda4af !important; }
+.dark .bg-amber-50 { background-color: #3b2d16 !important; }
+.dark .text-amber-700 { color: #fcd34d !important; }
+.dark .bg-white\/10 { background-color: rgba(255,255,255,.1) !important; }
+.dark .bg-blue-50\/70 { background-color: rgba(20,45,80,.7) !important; }
+.dark select option { background: #131d2e; color: #e5e7eb; }
