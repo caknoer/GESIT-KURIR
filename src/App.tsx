@@ -187,18 +187,18 @@ function App() {
             const sameLine = (match[1] || "").trim();
             if (sameLine.length > 1) return sameLine;
             const next = lines[i + 1] || "";
-            if (next && !/^(?:no\\.?\\s*(?:hp|telp|resi)|telp|telepon|alamat|address|desa|kelurahan|dusun|kecamatan|kota|kode pos)\\b/i.test(next)) return next;
+            if (next && !/^(?:no\.?\s*(?:hp|telp|resi)|telp|telepon|alamat|address|desa|kelurahan|dusun|kecamatan|kota|kode pos)\b/i.test(next)) return next;
           }
           return "";
         };
         const name = labelValue(["nama penerima", "penerima", "consignee", "receiver", "kepada"]);
-        const phoneValue = phoneMatch?.[0].replace(/[\\s.-]/g, "");
+        const phoneValue = phoneMatch?.[0].replace(/[\s.-]/g, "");
         const addressValue = labelValue(["alamat lengkap", "alamat", "address", "tujuan"]);
         const villageValue = labelValue(["desa", "kelurahan"]);
         const hamletValue = labelValue(["dusun", "kampung"]);
-        const fallbackName = lines.find(line => /^(?:yth\\.?|kepada)\\s+/i.test(line))?.replace(/^(?:yth\\.?|kepada)\\s+/i, "").trim();
-        const fallbackAddress = lines.find(line => /(?:jl\\.?|jalan|gang|gg\\.?|dusun|desa|rt\\s*[/.-]?\\s*rw)/i.test(line) && line.length > 12);
-        if (name || fallbackName) setRecipient((name || fallbackName || "").replace(/^(?:nama\\s*)/i, "").trim());
+        const fallbackName = lines.find(line => /^(?:yth\.?|kepada)\s+/i.test(line))?.replace(/^(?:yth\.?|kepada)\s+/i, "").trim();
+        const fallbackAddress = lines.find(line => /(?:jl\.?|jalan|gang|gg\.?|dusun|desa|rt\s*[/.-]?\s*rw)/i.test(line) && line.length > 12);
+        if (name || fallbackName) setRecipient((name || fallbackName || "").replace(/^(?:nama\s*)/i, "").trim());
         if (phoneValue) setPhone(phoneValue);
         if (trackingMatch) setTrackingNumber(trackingMatch[0]);
         if (addressValue) setAddress(addressValue);
