@@ -658,3 +658,9 @@ button:focus-visible, a:focus-visible {
   .home-incomplete-item { gap:7px; padding:9px 8px; }
   .home-incomplete-action { font-size:9px; }
 }
+
+
+/* Beranda: compact warning list and red missing-village indicator */
+.home-incomplete-village-missing { display:flex; align-items:center; gap:4px; color:#dc2626 !important; font-weight:850; }
+.home-incomplete-village-missing svg { flex:0 0 auto; color:#dc2626; stroke-width:2.8; }
+.dark .home-incomplete-village-missing,.dark .home-incomplete-village-missing svg { color:#f87171 !important; }
