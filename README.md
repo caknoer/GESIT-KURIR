@@ -42,7 +42,7 @@ Fitur di bawah ini merujuk pada implementasi aplikasi saat ini. Rencana pengemba
 - Ringkasan jumlah data penerima dan informasi pengantaran.
 - Ringkasan data yang masih perlu dilengkapi.
 - Penanda data penerima yang belum lengkap.
-- Rekap jumlah data penerima berdasarkan hari, minggu, tahun, atau total, beserta status terakhir dan tingkat keberhasilan saat ini.
+- Rekap jumlah penerima yang ditambahkan dan perubahan status pengantaran berdasarkan hari, minggu, tahun, atau total. Statistik status dihitung dari riwayat perubahan lokal, bukan hanya status terakhir penerima.
 - Kutipan pengingat dan sindiran yang berganti secara berkala.
 - Akses cepat ke bagian penting aplikasi.
 
