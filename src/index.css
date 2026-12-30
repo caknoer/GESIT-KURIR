@@ -405,3 +405,33 @@ button:focus-visible, a:focus-visible {
   .news-pagination { gap:5px; }
   .news-pagination .btn-muted { padding:8px; }
 }
+
+
+/* Lainnya: icon-first settings dashboard */
+.more-tools-grid {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
+}
+.more-tool-button {
+  min-width:0; min-height:94px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:9px; padding:10px 5px;
+  border-radius:17px; text-align:center; font-size:10px; line-height:1.25;
+  font-weight:800; color:#334155; background:rgba(255,255,255,.72);
+  border:1px solid rgba(148,163,184,.2); box-shadow:0 5px 15px rgba(30,53,88,.05);
+}
+.more-tool-icon {
+  width:42px; height:42px; display:grid; place-items:center;
+  border-radius:14px; color:#2563eb; background:linear-gradient(145deg,#eaf2ff,#dbeafe);
+}
+.more-tool-button.is-active {
+  color:#1d4ed8; border-color:rgba(59,130,246,.45);
+  background:rgba(219,234,254,.78); box-shadow:0 7px 18px rgba(37,99,235,.12);
+}
+.more-tool-button:active { transform:scale(.96); }
+.dark .more-tool-button { color:#e2e8f0; background:rgba(30,41,59,.7); border-color:rgba(148,163,184,.14); }
+.dark .more-tool-icon { color:#bfdbfe; background:linear-gradient(145deg,#1e3a5f,#172c4b); }
+.dark .more-tool-button.is-active { color:#dbeafe; background:rgba(30,64,115,.48); border-color:rgba(96,165,250,.4); }
+@media (max-width:360px) {
+  .more-tools-grid { gap:7px; }
+  .more-tool-button { min-height:84px; font-size:9px; }
+  .more-tool-icon { width:38px; height:38px; }
+}
