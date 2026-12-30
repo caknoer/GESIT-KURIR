@@ -119,12 +119,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         return;
       }
       const usernameMatches = username.trim().toLocaleLowerCase('id-ID') === account.username.trim().toLocaleLowerCase('id-ID');
-      const ok = usernameMatches && await verifyLocalAuth(account, password, otp);
-      if (!ok) {
+      const passwordMatches = usernameMatches && await verifyLocalAuth(account, password, otp);
+      if (!passwordMatches) {
         const lockedUntil = await recordLoginFailure();
         setError(lockedUntil > Date.now()
           ? `5 percobaan gagal. Aplikasi dikunci sementara selama ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`
-          : (account.totp ? 'Password atau kode authenticator salah.' : 'Username atau password salah.'));
+          : (!usernameMatches ? 'Username tidak cocok dengan akun lokal di perangkat ini.' : (account.totp ? 'Password atau kode authenticator salah.' : 'Password tidak cocok dengan akun lokal ini.')));
         return;
       }
       await db.settings.delete(LOCKOUT_KEY);
