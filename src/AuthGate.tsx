@@ -6,6 +6,36 @@ import {
 } from './security';
 
 const AUTH_KEY = 'local_auth_v1';
+const LOCKOUT_KEY = 'local_auth_lockout_v1';
+type LoginThrottle = { failures: number; lockouts: number; lockedUntil: number };
+
+async function readLoginThrottle(): Promise<LoginThrottle> {
+  const saved = await db.settings.get(LOCKOUT_KEY);
+  if (!saved?.value) return { failures: 0, lockouts: 0, lockedUntil: 0 };
+  try {
+    const value: unknown = JSON.parse(saved.value);
+    if (typeof value === 'object' && value !== null) {
+      const item = value as Partial<LoginThrottle>;
+      if (Number.isInteger(item.failures) && Number.isInteger(item.lockouts) && Number.isFinite(item.lockedUntil)) {
+        return { failures: Math.max(0, item.failures!), lockouts: Math.max(0, item.lockouts!), lockedUntil: Math.max(0, item.lockedUntil!) };
+      }
+    }
+  } catch { /* Reset malformed local throttle metadata. */ }
+  return { failures: 0, lockouts: 0, lockedUntil: 0 };
+}
+
+async function recordLoginFailure(): Promise<number> {
+  const state = await readLoginThrottle();
+  state.failures += 1;
+  if (state.failures >= 5) {
+    state.lockouts += 1;
+    state.failures = 0;
+    const duration = Math.min(5 * 60_000, 30_000 * (2 ** Math.min(state.lockouts - 1, 4)));
+    state.lockedUntil = Date.now() + duration;
+  }
+  await db.settings.put({ key: LOCKOUT_KEY, value: JSON.stringify(state) });
+  return state.lockedUntil;
+}
 
 async function readAuth(): Promise<LocalAuthRecord | null> {
   const saved = await db.settings.get(AUTH_KEY);
@@ -82,9 +112,22 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     e.preventDefault(); if (!account) return;
     setBusy(true); setError('');
     try {
+      const throttle = await readLoginThrottle();
+      if (throttle.lockedUntil > Date.now()) {
+        const seconds = Math.ceil((throttle.lockedUntil - Date.now()) / 1000);
+        setError(`Terlalu banyak percobaan. Coba lagi dalam ${seconds} detik.`);
+        return;
+      }
       const usernameMatches = username.trim().toLocaleLowerCase('id-ID') === account.username.trim().toLocaleLowerCase('id-ID');
       const ok = usernameMatches && await verifyLocalAuth(account, password, otp);
-      if (!ok) { setError(account.totp ? 'Password atau kode authenticator salah.' : 'Username atau password salah.'); return; }
+      if (!ok) {
+        const lockedUntil = await recordLoginFailure();
+        setError(lockedUntil > Date.now()
+          ? `5 percobaan gagal. Aplikasi dikunci sementara selama ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`
+          : (account.totp ? 'Password atau kode authenticator salah.' : 'Username atau password salah.'));
+        return;
+      }
+      await db.settings.delete(LOCKOUT_KEY);
       setUnlocked(true); setPassword(''); setOtp('');
     } catch { setError('Gagal memverifikasi akun.'); }
     finally { setBusy(false); }
