@@ -20,7 +20,7 @@ export default defineConfig({
         short_name: 'GESIT',
         description: 'Aplikasi pendamping kerja kurir. Catat paket, simpan alamat, dan kelola pengiriman.',
         theme_color: '#101827',
-        background_color: '#f4f6fa',
+        background_color: '#101827',
         display: 'standalone',
         orientation: 'portrait',
         scope: base,
