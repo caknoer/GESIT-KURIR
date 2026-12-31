@@ -744,3 +744,20 @@ button:focus-visible, a:focus-visible {
   color: #f1f5f9;
 }
 .dark .recipient-detail-note strong { color: #93c5fd; }
+
+/* GESIT glassmorphism startup splash */
+.gesit-splash-screen{position:relative;isolation:isolate;display:grid;place-items:center;min-height:100vh;min-height:100dvh;overflow:hidden;padding:28px;color:#f8fbff;background:radial-gradient(ellipse at 18% 12%,rgba(59,130,246,.25),transparent 38%),radial-gradient(ellipse at 84% 82%,rgba(34,211,238,.17),transparent 36%),linear-gradient(145deg,#071225 0%,#102440 52%,#091629 100%)}
+.gesit-splash-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:min(100%,340px);padding:42px 28px 34px;border:1px solid rgba(255,255,255,.19);border-radius:30px;background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.045));box-shadow:0 28px 80px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.22);backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%)}
+.gesit-splash-logo-wrap{position:relative;display:grid;place-items:center;width:174px;height:104px;border:1px solid rgba(255,255,255,.25);border-radius:25px;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.035));box-shadow:0 12px 35px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.gesit-splash-logo{color:rgba(255,255,255,.88);font-size:39px;line-height:1;font-weight:950;letter-spacing:.13em;padding-left:.13em;background:linear-gradient(120deg,#fff 8%,#b9dcff 48%,#73e3ef 92%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 12px rgba(125,211,252,.24))}
+.gesit-splash-logo-dot{position:absolute;top:15px;right:16px;width:7px;height:7px;border-radius:50%;background:#67e8f9;box-shadow:0 0 14px 4px rgba(103,232,249,.45)}
+.gesit-splash-kicker{margin-top:19px;color:rgba(219,234,254,.78);font-size:10px;font-weight:850;letter-spacing:.22em;text-align:center}
+.gesit-splash-loader{width:116px;height:3px;margin-top:35px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.13)}
+.gesit-splash-loader span{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#60a5fa,#67e8f9);box-shadow:0 0 12px rgba(103,232,249,.55);animation:gesit-splash-progress 1.35s ease-in-out infinite}
+.gesit-splash-status{margin-top:13px;color:rgba(226,232,240,.7);font-size:11px;font-weight:550;letter-spacing:.035em}
+.gesit-splash-footer{position:absolute;right:18px;bottom:max(22px,env(safe-area-inset-bottom));left:18px;color:rgba(203,213,225,.48);font-size:10px;text-align:center;letter-spacing:.035em}
+.gesit-splash-glow{position:absolute;z-index:-1;width:210px;height:210px;border-radius:50%;filter:blur(2px);pointer-events:none}
+.gesit-splash-glow-one{top:18%;left:-95px;background:radial-gradient(circle,rgba(59,130,246,.3),transparent 68%)}
+.gesit-splash-glow-two{right:-100px;bottom:13%;background:radial-gradient(circle,rgba(34,211,238,.22),transparent 68%)}
+@keyframes gesit-splash-progress{0%{transform:translateX(-115%)}100%{transform:translateX(285%)}}
+@media(prefers-reduced-motion:reduce){.gesit-splash-loader span{animation:none;width:65%}}
