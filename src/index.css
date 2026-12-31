@@ -761,3 +761,18 @@ button:focus-visible, a:focus-visible {
 .gesit-splash-glow-two{right:-100px;bottom:13%;background:radial-gradient(circle,rgba(34,211,238,.22),transparent 68%)}
 @keyframes gesit-splash-progress{0%{transform:translateX(-115%)}100%{transform:translateX(285%)}}
 @media(prefers-reduced-motion:reduce){.gesit-splash-loader span{animation:none;width:65%}}
+
+
+/* High-contrast incomplete-recipient filter */
+.recipient-incomplete-filter {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; padding:13px; border:1px solid #cbd5e1; border-radius:13px;
+  background:#f1f5f9; color:#172033; text-align:left;
+}
+.recipient-incomplete-copy { display:block; min-width:0; flex:1; }
+.recipient-incomplete-title { display:block; color:#172033; font-size:14px; line-height:1.4; font-weight:800; }
+.recipient-incomplete-count { display:block; margin-top:4px; color:#475569; font-size:13px; line-height:1.45; font-weight:600; }
+.recipient-incomplete-checkbox { width:21px; height:21px; flex:0 0 21px; accent-color:#2456e8; }
+.dark .recipient-incomplete-filter { background:#263449; border-color:#52647d; color:#f8fafc; }
+.dark .recipient-incomplete-title { color:#f8fafc; }
+.dark .recipient-incomplete-count { color:#d1d9e6; }
