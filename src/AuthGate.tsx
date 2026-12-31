@@ -242,7 +242,20 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     finally { setBusy(false); }
   }
 
-  if (loading) return <div className="gesit-auth-screen"><div className="gesit-auth-card">Memeriksa akun lokal GESIT...</div></div>;
+  if (loading) return <div className="gesit-splash-screen">
+    <div className="gesit-splash-glow gesit-splash-glow-one" />
+    <div className="gesit-splash-glow gesit-splash-glow-two" />
+    <div className="gesit-splash-content">
+      <div className="gesit-splash-logo-wrap">
+        <div className="gesit-splash-logo">GESIT</div>
+        <span className="gesit-splash-logo-dot" />
+      </div>
+      <p className="gesit-splash-kicker">GAYA ELIT, KERJA SULIT</p>
+      <div className="gesit-splash-loader"><span /></div>
+      <p className="gesit-splash-status">Menyiapkan ruang kerja...</p>
+    </div>
+    <span className="gesit-splash-footer">Kerjanya Gesit, Hidup Nggak Makin Sulit.</span>
+  </div>;
   if (unlocked && !biometricModal) return <>{children}</>;
 
   return <div className="gesit-auth-screen">
