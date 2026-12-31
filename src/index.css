@@ -699,3 +699,48 @@ button:focus-visible, a:focus-visible {
 .dark .gesit-auth-secret { color:#bfdbfe; background:#142d50; border-color:#31547d; }
 .dark .gesit-auth-secondary { color:#bfdbfe; background:#172c4b; border-color:#31547d; }
 @media(max-width:380px){.gesit-auth-screen{padding:14px}.gesit-auth-card{padding:21px;border-radius:22px}}
+
+
+/* Readable recipient address and landmark details */
+.recipient-detail-address {
+  color: #172033;
+  font-size: 14px;
+  line-height: 1.65;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.recipient-detail-meta {
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.recipient-detail-note {
+  padding: 11px 12px;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #2563eb;
+  border-radius: 11px;
+  background: #eff6ff;
+  color: #172033;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.recipient-detail-note strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 800;
+}
+.recipient-detail-note p { margin: 0; white-space: pre-wrap; }
+.dark .recipient-detail-address { color: #f1f5f9; }
+.dark .recipient-detail-meta { color: #cbd5e1; }
+.dark .recipient-detail-note {
+  background: #172c4b;
+  border-color: #31547d;
+  border-left-color: #60a5fa;
+  color: #f1f5f9;
+}
+.dark .recipient-detail-note strong { color: #93c5fd; }
